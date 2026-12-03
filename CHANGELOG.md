@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
-## Unreleased
+## 0.3.1 — 2026-12-03
+
+Spec version 1 (unchanged). CI-only: no package code or behaviour changes.
 
 ### Changed
 
