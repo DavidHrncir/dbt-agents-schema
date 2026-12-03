@@ -32,9 +32,9 @@ on:
         type: string
         default: fusion
       dbt-fusion-version:
-        description: dbt Fusion version installed with the official installer (dbt-engine fusion).
+        description: dbt Fusion version or release channel (such as stable) installed with the official installer (dbt-engine fusion).
         type: string
-        default: "2.0.0"
+        default: "stable"
       dbt-version:
         description: dbt-core version specifier (dbt-engine core).
         type: string

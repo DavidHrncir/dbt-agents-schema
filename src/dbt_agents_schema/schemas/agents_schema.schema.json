@@ -34,6 +34,11 @@
       "description": "Package names never published, even when include_packages is true.",
       "default": []
     },
+    "column_meta": {
+      "enum": ["as_parsed", "inherit_model"],
+      "description": "Column meta to publish. as_parsed: each column's own meta from the manifest. inherit_model: the model's meta merged under the column's own meta (column keys win). dbt-core and dbt Fusion 2.0+ do not copy model meta onto columns.",
+      "default": "as_parsed"
+    },
     "skills_dir": {
       "type": "string",
       "minLength": 1,
@@ -137,7 +142,12 @@
             },
             "column_meta_missing": {
               "$ref": "#/$defs/severity",
-              "description": "No column of any published model has a non-empty meta (set error when relying on dbt Fusion copying model meta to columns).",
+              "description": "No column of any published model has a non-empty meta (set error when every published column should carry meta).",
+              "default": "off"
+            },
+            "column_meta_incomplete": {
+              "$ref": "#/$defs/severity",
+              "description": "A published model has a non-empty meta but some of its columns have none. One finding per model; set error when every column of such a model should carry meta.",
               "default": "off"
             },
             "skill_without_uses": {

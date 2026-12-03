@@ -75,6 +75,7 @@ owner: data-platform@acme.com
 description: Finance marts
 include_packages: true
 exclude_packages: []
+column_meta: as_parsed
 skills_dir: agents/skills
 environments:
   prod:
@@ -105,6 +106,7 @@ check:
     manifest_target_mismatch: error
     manifest_empty: error
     column_meta_missing: off
+    column_meta_incomplete: off
     skill_without_uses: warning
     skill_unresolved_uses: error
 ```
@@ -123,6 +125,7 @@ fails when it is stale.
 | `description` | string | none | Free text. Published to DBT_PROJECT and the project/<project> ROOT row. |
 | `include_packages` | boolean | `true` | Also publish models from installed dbt packages. |
 | `exclude_packages` | list of string | `[]` | Package names never published, even when include_packages is true. |
+| `column_meta` | `as_parsed` \| `inherit_model` | `"as_parsed"` | Column meta to publish. as_parsed: each column's own meta from the manifest. inherit_model: the model's meta merged under the column's own meta (column keys win). dbt-core and dbt Fusion 2.0+ do not copy model meta onto columns. |
 | `skills_dir` | string | `"agents/skills"` | Directory of markdown skill files, relative to the project. A missing directory means no skills. |
 | `environments` | mapping | prod (credentials: env, schema: AGENTS) and dev (credentials: dbt_profile, schema: "{{ target_schema }}_AGENTS") | Named publish targets. Names match ^[a-z][a-z0-9_]{0,30}$. |
 | `environments.<name>.credentials` | `env` \| `dbt_profile` | required | env = WAREHOUSE_CREDENTIALS from the environment (CI); dbt_profile = the project's dbt profile (developers). |
@@ -150,7 +153,8 @@ fails when it is stale.
 | `check.rules.measured_values_in_context` | `error` \| `warning` \| `off` | `"warning"` | Published text (model and column descriptions and meta, skill files) contains a measured value such as a row count. |
 | `check.rules.manifest_target_mismatch` | `error` \| `warning` \| `off` | `"error"` | With --env: a published model's database or schema differs from the environment's parse_target. |
 | `check.rules.manifest_empty` | `error` \| `warning` \| `off` | `"error"` | The manifest has no published models. |
-| `check.rules.column_meta_missing` | `error` \| `warning` \| `off` | `"off"` | No column of any published model has a non-empty meta (set error when relying on dbt Fusion copying model meta to columns). |
+| `check.rules.column_meta_missing` | `error` \| `warning` \| `off` | `"off"` | No column of any published model has a non-empty meta (set error when every published column should carry meta). |
+| `check.rules.column_meta_incomplete` | `error` \| `warning` \| `off` | `"off"` | A published model has a non-empty meta but some of its columns have none. One finding per model; set error when every column of such a model should carry meta. |
 | `check.rules.skill_without_uses` | `error` \| `warning` \| `off` | `"warning"` | A skill file has no uses frontmatter. |
 | `check.rules.skill_unresolved_uses` | `error` \| `warning` \| `off` | `"error"` | A uses.schemas or uses.tables entry matches no published model and is not in external_schemas. |
 
@@ -248,9 +252,15 @@ schema is written. It does two things:
   stops publish before it connects.
 
 Two related rules check the manifest itself: `manifest_empty` (error) when no model
-would be published, and `column_meta_missing` (`off` by default). dbt Fusion copies
-model `meta` to columns and dbt-core does not. If your agents rely on column `meta`, set
-`column_meta_missing: error` so a dbt-core parse fails the check.
+would be published, and `column_meta_missing` (`off` by default) when no column carries
+`meta` at all.
+
+dbt-core and dbt Fusion 2.0+ do not copy a model's `meta` onto its columns (early Fusion
+previews did). If your agents rely on column `meta`, either set `meta` on each column in
+the properties YAML, or set `column_meta: inherit_model` to publish each column with the
+model's `meta` merged under its own (column keys win). Then set
+`column_meta_incomplete: error`, which reports every model with `meta` whose columns do
+not all carry it, so a column added without `meta` fails the check.
 
 ## Keep measurements out of published context
 
@@ -316,8 +326,9 @@ descriptions. Both may report the same line.
 ## GitHub setup
 
 dbt Fusion is now the default engine. The reusable workflow installs dbt Fusion with the
-official installer, pinned to `dbt-fusion-version`, so column `meta` is published the
-way Fusion builds it. Set `dbt-engine: core` to keep dbt-core, as in 0.1.
+official installer at `dbt-fusion-version`, which defaults to the installer's `stable`
+channel; set an exact version such as `2.0.14` to pin it. Set `dbt-engine: core` to keep
+dbt-core, as in 0.1.
 
 1. Add `parse_target` to the environment you publish (see
    [Production parse target](#production-parse-target)). The workflow then writes a
@@ -549,7 +560,7 @@ search all of them.
 | --- | --- |
 | `model_id` | The parent model's `unique_id` |
 | `column_name`, `data_type`, `description` | From the model's YAML (`data_type` and `description` are empty strings when missing) |
-| `meta` | `json`: the column's `meta` (dbt Fusion also copies the model's `meta` here) |
+| `meta` | `json`: the column's `meta`; with `column_meta: inherit_model`, the model's `meta` merged under it |
 
 **`DBT_DEPENDENCY`**: one row per lineage edge into a published model. Key: `project`,
 `upstream_id`, `downstream_id`.

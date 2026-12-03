@@ -68,6 +68,7 @@ owner: data-platform@acme.com    # optional, free text
 description: Finance marts       # optional, free text
 include_packages: true           # default true: also publish models from installed packages
 exclude_packages: []             # package names never published, even when include_packages is true
+column_meta: as_parsed           # as_parsed | inherit_model — see 5.3
 skills_dir: agents/skills        # default agents/skills; missing directory = no skills
 environments:                    # default: the prod and dev entries shown here
   prod:
@@ -100,6 +101,7 @@ check:
     manifest_target_mismatch: error
     manifest_empty: error
     column_meta_missing: off
+    column_meta_incomplete: off
     skill_without_uses: warning
     skill_unresolved_uses: error
 ```
@@ -263,7 +265,12 @@ One row per project published into this schema.
 | column_name | varchar | **PK part** |
 | data_type | varchar | empty string when missing |
 | description | text | empty string when missing |
-| meta | json | `config.meta`, else `meta`, else `{}` |
+| meta | json | `config.meta`, else `meta`, else `{}`; with `column_meta: inherit_model`, the model's meta (5.2) merged under it, column keys winning |
+
+dbt-core and dbt Fusion 2.0+ do not copy a model's `meta` onto its columns (early Fusion
+previews did). `column_meta: inherit_model` reproduces that copy at publish time, so the
+published column `meta` no longer depends on the engine. The default `as_parsed`
+publishes exactly what the manifest holds.
 
 ### 5.4 `DBT_DEPENDENCY`
 
@@ -413,7 +420,8 @@ and `line`, optional `node` (unique_id or skill key). Severity comes from
 | `measured_values_in_context` | warning | Published text contains a measured value (below). |
 | `manifest_target_mismatch` | error | Only with `--env` and that environment's `parse_target`. A published model's `database` differs from `parse_target.database`, or its `schema` does not start with `parse_target.schema` (both case-insensitive; the database comparison is skipped when `parse_target.database` is unset). One finding per model, naming the model, its resolved `database.schema` and the expected values. |
 | `manifest_empty` | error | The manifest has no published models. |
-| `column_meta_missing` | off | No column of any published model has a non-empty `meta`. Projects that rely on dbt Fusion copying model `meta` to columns (dbt-core does not) set it to `error`. |
+| `column_meta_missing` | off | No column of any published model has a non-empty `meta`, after `column_meta` is applied (5.3). Projects whose agents rely on column `meta` set it to `error`. |
+| `column_meta_incomplete` | off | A published model has a non-empty `meta` but some of its columns have empty `meta`, after `column_meta` is applied. One finding per model, naming the count and up to five columns, at the model's properties file. Projects that copy model `meta` onto every column set it to `error`. |
 | `skill_without_uses` | warning | Skill file has no `uses` frontmatter. |
 | `skill_unresolved_uses` | error | A `uses.schemas` entry is not the schema of any published model and not in `external_schemas`; or a `uses.tables` entry does not match any published model's `schema.alias` or `database.schema.alias` (case-insensitive) and its schema is not in `external_schemas`. |
 
@@ -509,8 +517,8 @@ All wrappers install a pinned dbt-agents-schema (`package-version`, or a pinned
     package extra and, with dbt-core, the adapter. Required unless `dbt-adapter` is
     given, in which case it is derived from it (v0.1 callers keep working).
   - `dbt-engine` (`fusion` | `core`, default `fusion`). Fusion is installed with the
-    official installer, pinned to `dbt-fusion-version` (default: the version this
-    release was tested with, recorded in CHANGELOG). `core` installs
+    official installer at `dbt-fusion-version`: an exact version, or a release
+    channel the installer resolves (default `stable`, recorded in CHANGELOG). `core` installs
     `dbt-core<dbt-version>` (default `>=1.8,<2`) and `dbt-adapter` (default
     `dbt-<warehouse>`).
   - `package-version`: required unless `package-spec` is set. `package-spec`

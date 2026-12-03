@@ -210,6 +210,7 @@ def build_plan(
         root_package=root_package,
         include_packages=config.include_packages,
         exclude_packages=config.exclude_packages,
+        inherit_model_meta=config.column_meta == "inherit_model",
     )
     models = [
         _row("DBT_MODEL", **_fields(m), tags=list(m.tags), meta=dict(m.meta))

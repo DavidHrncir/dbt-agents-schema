@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
+## Unreleased
+
+Spec version 1 (unchanged): no table or column changes.
+
+### Added
+
+- **`column_meta: inherit_model`** (config, default `as_parsed`). dbt-core and dbt
+  Fusion 2.0+ do not copy a model's `meta` onto its columns; early Fusion previews did.
+  With `inherit_model`, each published column's `meta` is the model's `meta` merged under
+  the column's own (column keys win), whatever engine parsed the manifest.
+- **`column_meta_incomplete` rule** (default `off`): one finding per published model that
+  has `meta` while some of its columns have none, naming the count and up to five
+  columns. Set it to `error` when every column of such a model should carry `meta`.
+
+### Changed
+
+- **`dbt-fusion-version` defaults to `stable`** in the GitHub workflow and GitLab
+  template: the installer's release channel, resolved through
+  `public.cdn.getdbt.com/fs/versions.json` on every run. Set an exact version such as
+  `2.0.14` to pin it.
+- `column_meta_missing` message and docs no longer say dbt Fusion copies model `meta`
+  to columns; they name the two fixes (column `meta` in YAML, or
+  `column_meta: inherit_model`).
+
 ## 0.2.3 — 2026-11-20
 
 Spec version 1 (unchanged). Documentation and demos only; no code or behaviour changes

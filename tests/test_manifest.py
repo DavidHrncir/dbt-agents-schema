@@ -191,6 +191,27 @@ def test_missing_fields_get_defaults(tmp_path: Path) -> None:
 # --- columns ---------------------------------------------------------------------
 
 
+def test_inherit_model_meta_merges_model_meta_under_column_meta(tmp_path: Path) -> None:
+    data: dict[str, Any] = json.loads((MANIFESTS / "finance.json").read_text())
+    rev_node = data["nodes"]["model.finance.fct_revenue"]
+    rev_node["columns"]["revenue_usd"]["meta"] = {"owner": "finance-ops"}
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(data))
+    content = read_models(load_manifest(path), project="finance", inherit_model_meta=True)
+    cols = {(c.model_id.split(".")[-1], c.column_name): c.meta for c in content.columns}
+    assert cols[("fct_revenue", "customer_id")] == {"owner": "revenue-team"}
+    assert cols[("fct_revenue", "invoice_date")] == {"owner": "revenue-team", "grain": "day"}
+    assert cols[("fct_revenue", "revenue_usd")] == {"owner": "finance-ops"}
+    assert cols[("dim_customers", "customer_id")] == {"tier": "gold"}
+    assert cols[("fct_payments", "amount")] == {}
+
+
+def test_inherit_model_meta_off_by_default() -> None:
+    content = read_models(finance(), project="finance")
+    rev = {c.column_name: c for c in content.columns if c.model_id == "model.finance.fct_revenue"}
+    assert rev["customer_id"].meta == {}
+
+
 def test_columns_for_published_models() -> None:
     content = read_models(finance(), project="finance")
     published = {m.unique_id for m in content.models}

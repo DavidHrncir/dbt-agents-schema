@@ -28,6 +28,7 @@ WarehouseType = Literal["snowflake", "bigquery", "databricks", "duckdb"]
 Severity = Literal["error", "warning", "off"]
 DescriptionScope = Literal["public", "all"]
 ProjectSource = Literal["config", "manifest", "dbt_project"]
+ColumnMeta = Literal["as_parsed", "inherit_model"]
 
 DEFAULT_RULES: Mapping[str, Severity] = MappingProxyType(
     {
@@ -39,6 +40,7 @@ DEFAULT_RULES: Mapping[str, Severity] = MappingProxyType(
         "manifest_target_mismatch": "error",
         "manifest_empty": "error",
         "column_meta_missing": "off",
+        "column_meta_incomplete": "off",
         "skill_without_uses": "warning",
         "skill_unresolved_uses": "error",
     }
@@ -131,6 +133,7 @@ class Config:
     skills_dir: str
     environments: Mapping[str, EnvironmentConfig]
     check: CheckConfig
+    column_meta: ColumnMeta = "as_parsed"
 
 
 @dataclass(frozen=True)
@@ -255,6 +258,7 @@ def _build(
         skills_dir=str(data.get("skills_dir", "agents/skills")),
         environments=MappingProxyType(environments),
         check=check,
+        column_meta=data.get("column_meta", "as_parsed"),
     )
 
 
