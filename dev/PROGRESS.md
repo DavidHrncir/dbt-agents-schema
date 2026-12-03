@@ -623,3 +623,13 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - Version 0.3.0 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
   README and the implementation guide; version tests bumped with every assertion kept.
 - CHANGELOG "Unreleased" became 0.3.0.
+
+## GitHub Actions on Node.js 24 (2026-12-03)
+
+- Why: callers' runs printed "Node.js 20 is deprecated ... actions/checkout@v4,
+  actions/setup-python@v5". `astral-sh/setup-uv@v5` in ci.yml also targets node20.
+- Changed: reusable workflow `actions/checkout@v7`, `actions/setup-python@v7`; ci.yml
+  `actions/checkout@v7`, `astral-sh/setup-uv@v10.4.2` (setup-uv publishes no floating
+  major tag after v7, so it is pinned exactly). Each was checked to declare `node24` in
+  its action.yml. CHANGELOG Unreleased entry.
+- Evidence: `make verify` exit 0, 826 passed, 18 deselected.

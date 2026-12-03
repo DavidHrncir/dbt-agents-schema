@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
+## Unreleased
+
+### Changed
+
+- **GitHub Actions run on Node.js 24.** The reusable workflow uses
+  `actions/checkout@v7` and `actions/setup-python@v7` (were `@v4` and `@v5`, which
+  target the deprecated Node.js 20 and print a runner warning on every caller's run).
+  The repository's own CI uses `actions/checkout@v7` and `astral-sh/setup-uv@v10.4.2`.
+
 ## 0.3.0 — 2026-12-03
 
 Spec version 1 (unchanged): no table or column changes. Callers that do not set
