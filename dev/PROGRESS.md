@@ -615,3 +615,11 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - Evidence: `make verify` exit 0, 826 passed, 18 deselected. On the governance project,
   `inherit_model` over a 2.0.13 manifest (no column meta in YAML) reproduces the
   preview.177 column meta exactly (395 columns).
+
+## Release 0.3.0 (2026-12-03)
+
+- Minor bump, not patch: new config key `column_meta`, new rule `column_meta_incomplete`,
+  and the default `dbt-fusion-version` changes from `2.0.0` to `stable`.
+- Version 0.3.0 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
+  README and the implementation guide; version tests bumped with every assertion kept.
+- CHANGELOG "Unreleased" became 0.3.0.

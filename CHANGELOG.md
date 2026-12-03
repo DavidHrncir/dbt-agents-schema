@@ -4,9 +4,10 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
-## Unreleased
+## 0.3.0 — 2026-12-03
 
-Spec version 1 (unchanged): no table or column changes.
+Spec version 1 (unchanged): no table or column changes. Callers that do not set
+`dbt-fusion-version` now get the installer's `stable` channel instead of `2.0.0`.
 
 ### Added
 
