@@ -180,6 +180,7 @@ def check_project(
                     include_packages=config.include_packages,
                     exclude_packages=config.exclude_packages,
                     root_package=root_package,
+                    inherit_model_meta=config.column_meta == "inherit_model",
                 )
             except ManifestError as exc:
                 findings.append(
@@ -192,6 +193,9 @@ def check_project(
                 )
                 findings.extend(_unresolved_uses(skills.skills, content, config))
                 findings.extend(_manifest_findings(manifest_file, content))
+                findings.extend(
+                    _column_meta_incomplete(project_dir, root_package, content, manifest)
+                )
                 findings.extend(
                     _measured_in_models(measured, project_dir, root_package, content, manifest)
                 )
@@ -361,9 +365,41 @@ def _manifest_findings(manifest_file: Path, content: ManifestContent) -> Iterabl
         yield Finding(
             "column_meta_missing",
             "warning",
-            "no column of any published model has a non-empty `meta`; parse with dbt Fusion "
-            "(which copies model meta to columns) or set column meta in the properties YAML",
+            "no column of any published model has a non-empty `meta`. dbt-core and dbt "
+            "Fusion 2.0+ do not copy model meta onto columns: set `meta` on each column in "
+            f"the properties YAML, or set `column_meta: inherit_model` in {CONFIG_FILENAME}",
             file=str(manifest_file),
+        )
+
+
+def _column_meta_incomplete(
+    project_dir: Path,
+    root_package: str | None,
+    content: ManifestContent,
+    manifest: Manifest,
+) -> Iterable[Finding]:
+    """One finding per published model with meta whose columns do not all carry meta."""
+    nodes: dict[str, Any] = dict(manifest.raw["nodes"])
+    bare: dict[str, list[str]] = {}
+    for column in content.columns:
+        if not column.meta:
+            bare.setdefault(column.model_id, []).append(column.column_name)
+    for model in content.models:
+        missing = bare.get(model.unique_id)
+        if not model.meta or not missing:
+            continue
+        shown = ", ".join(missing[:5]) + (
+            f" and {len(missing) - 5} more" if len(missing) > 5 else ""
+        )
+        yield Finding(
+            "column_meta_incomplete",
+            "warning",
+            f"model {model.name} has `meta` but {len(missing)} of its columns have none "
+            f"({shown}); dbt-core and dbt Fusion 2.0+ do not copy model meta onto columns. "
+            "Set `meta` on those columns in the properties YAML, or set "
+            f"`column_meta: inherit_model` in {CONFIG_FILENAME}",
+            file=_model_file(project_dir, root_package, nodes.get(model.unique_id), model),
+            node=model.unique_id,
         )
 
 

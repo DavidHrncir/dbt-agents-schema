@@ -286,6 +286,23 @@ def test_model_json_columns() -> None:
     assert rows["model.finance.int_invoice_lines"]["relation_name"] is None
 
 
+def test_column_meta_inherit_model_publishes_model_meta_on_columns(tmp_path: Path) -> None:
+    (tmp_path / "agents_schema.yml").write_text(
+        "version: 1\nproject: finance\ncolumn_meta: inherit_model\n", encoding="utf-8"
+    )
+    manifest = load_manifest(MANIFESTS / "finance.json")
+    config = load_config(tmp_path, manifest_project_name=manifest.project_name)
+    plan = build_plan(config, manifest, load_skills(tmp_path, "agents/skills", "finance"), RUN)
+    cols = {(r["model_id"], r["column_name"]): r["meta"] for r in plan.rows("DBT_COLUMN")}
+    assert cols[("model.finance.fct_revenue", "customer_id")] == {"owner": "revenue-team"}
+    assert cols[("model.finance.fct_revenue", "invoice_date")] == {
+        "owner": "revenue-team",
+        "grain": "day",
+    }
+    models = {r["unique_id"]: r["meta"] for r in plan.rows("DBT_MODEL")}
+    assert models["model.finance.fct_revenue"] == {"owner": "revenue-team"}
+
+
 def test_plan_to_json_is_json_serializable() -> None:
     data: dict[str, Any] = plan_to_json(build("finance"))
     text = json.dumps(data)

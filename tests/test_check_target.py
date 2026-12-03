@@ -184,6 +184,63 @@ def test_column_meta_present_no_finding_at_error(tmp_path: Path) -> None:
     assert rule(run(root, env=None), "column_meta_missing") == []
 
 
+# --- column_meta_incomplete and column_meta: inherit_model ------------------------
+
+
+def inherit(root: Path) -> Path:
+    with (root / "agents_schema.yml").open("a") as f:
+        f.write("column_meta: inherit_model\n")
+    return root
+
+
+def test_column_meta_incomplete_off_by_default(tmp_path: Path) -> None:
+    assert rule(run(project(tmp_path), env=None), "column_meta_incomplete") == []
+
+
+def test_column_meta_incomplete_one_finding_per_model_with_meta(tmp_path: Path) -> None:
+    root = project(tmp_path, rules="    column_meta_incomplete: error\n")
+    found = {f.node: f for f in rule(run(root, env=None), "column_meta_incomplete")}
+    # fct_revenue and dim_customers have model meta; fct_payments has none
+    assert set(found) == {"model.finance.fct_revenue", "model.finance.dim_customers"}
+    rev = found["model.finance.fct_revenue"]
+    assert rev.severity == "error"
+    assert "2 of its columns" in rev.message
+    assert "customer_id" in rev.message and "revenue_usd" in rev.message
+    assert "invoice_date" not in rev.message
+    assert "column_meta: inherit_model" in rev.message
+    assert rev.file is not None and rev.file.endswith(".yml")
+
+
+def test_column_meta_incomplete_lists_at_most_five_columns(tmp_path: Path) -> None:
+    data: dict[str, Any] = json.loads((MANIFESTS / "finance.json").read_text())
+    columns = data["nodes"]["model.finance.fct_revenue"]["columns"]
+    for i in range(7):
+        columns[f"extra_{i}"] = {"name": f"extra_{i}", "description": "Extra."}
+    path = tmp_path / "wide.json"
+    path.write_text(json.dumps(data))
+    root = project(tmp_path, rules="    column_meta_incomplete: error\n")
+    found = {f.node: f for f in rule(run(root, env=None, manifest=path), "column_meta_incomplete")}
+    msg = found["model.finance.fct_revenue"].message
+    assert "9 of its columns" in msg and "and 4 more" in msg
+
+
+def test_inherit_model_clears_column_meta_rules(tmp_path: Path) -> None:
+    rules = "    column_meta_incomplete: error\n    column_meta_missing: error\n"
+    root = inherit(project(tmp_path, rules=rules))
+    found = run(root, env=None, manifest=manifest_without_column_meta(tmp_path))
+    assert rule(found, "column_meta_incomplete") == []
+    assert rule(found, "column_meta_missing") == []
+
+
+def test_column_meta_missing_message_names_the_fixes(tmp_path: Path) -> None:
+    root = project(tmp_path, rules="    column_meta_missing: error\n")
+    (found,) = rule(
+        run(root, env=None, manifest=manifest_without_column_meta(tmp_path)), "column_meta_missing"
+    )
+    assert "Fusion 2.0+" in found.message
+    assert "column_meta: inherit_model" in found.message
+
+
 # --- CLI ---------------------------------------------------------------------------
 
 

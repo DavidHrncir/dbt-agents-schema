@@ -57,6 +57,7 @@ def test_defaults_with_no_file(tmp_path: Path) -> None:
     assert cfg.include_packages is True
     assert cfg.exclude_packages == ()
     assert cfg.skills_dir == "agents/skills"
+    assert cfg.column_meta == "as_parsed"
     assert sorted(cfg.environments) == ["dev", "prod"]
     prod, dev = cfg.environments["prod"], cfg.environments["dev"]
     assert (prod.credentials, prod.schema, prod.database) == ("env", "AGENTS", None)
@@ -78,6 +79,7 @@ def test_defaults_with_no_file(tmp_path: Path) -> None:
         "manifest_target_mismatch": "error",
         "manifest_empty": "error",
         "column_meta_missing": "off",
+        "column_meta_incomplete": "off",
         "skill_without_uses": "warning",
         "skill_unresolved_uses": "error",
     }
@@ -606,6 +608,7 @@ def test_invalid_regex_reported_as_config_invalid_by_check(tmp_path: Path) -> No
         ("manifest_target_mismatch", "error"),
         ("manifest_empty", "error"),
         ("column_meta_missing", "off"),
+        ("column_meta_incomplete", "off"),
     ],
 )
 def test_new_rule_defaults_and_configurable(tmp_path: Path, rule: str, default: str) -> None:
@@ -631,3 +634,16 @@ def test_parse_target_location_is_bigquery_only(tmp_path: Path) -> None:
     with pytest.raises(ConfigError) as exc:
         load_config(tmp_path)
     assert "$.environments.prod.parse_target" in paths(exc.value)
+
+
+@pytest.mark.parametrize("value", ["as_parsed", "inherit_model"])
+def test_column_meta_values(tmp_path: Path, value: str) -> None:
+    write(tmp_path, f"version: 1\ncolumn_meta: {value}\n")
+    assert load_config(tmp_path, manifest_project_name="finance").column_meta == value
+
+
+def test_column_meta_rejects_unknown_value(tmp_path: Path) -> None:
+    write(tmp_path, "version: 1\ncolumn_meta: copy\n")
+    with pytest.raises(ConfigError) as info:
+        load_config(tmp_path, manifest_project_name="finance")
+    assert any(issue.path == "$.column_meta" for issue in info.value.issues)

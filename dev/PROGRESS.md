@@ -586,3 +586,32 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - CHANGELOG "Unreleased" became 0.2.3: the multi-project demo, the implementation guide
   rename, and the README rewrite.
 - Evidence: `make verify` exit 0, 814 passed, 18 deselected.
+
+## Column meta after dbt Fusion 2.0 (2026-12-03)
+
+- Why: dbt Fusion 2.0.x (stable channel, 2.0.13 and 2.0.14 verified) no longer copies a
+  model's `meta` onto its columns; `2.0.0-preview.177` did. SPEC 8 described
+  `column_meta_missing` as the way to tell Fusion from dbt-core, which no longer holds.
+  Found when `dbt_fivetran_platform_governance` moved to the `stable` channel and its
+  check failed with `column_meta_missing`.
+- SPEC edited directly at the owner's request (not a proposal): 3 (`column_meta` key and
+  `column_meta_incomplete` in the example), 5.3 (`column_meta: inherit_model` and the
+  engine note), 8 (`column_meta_missing` rationale; new `column_meta_incomplete`, default
+  off), 10.1 (`dbt-fusion-version` takes a version or a release channel, default
+  `stable`). Spec version stays 1: no table or column changes.
+- Changed: config key `column_meta` (`as_parsed` | `inherit_model`), applied in
+  `read_models` so check and publish see the same column meta; rule
+  `column_meta_incomplete`; `column_meta_missing` message; workflow and GitLab template
+  default `dbt-fusion-version: stable`; JSON Schema, config reference, guide, init
+  template, CHANGELOG.
+- Decision: `column_meta_incomplete` defaults to `off`, not `warning`. The finance
+  fixture (model meta, little column meta) is the common dbt-core shape and
+  `test_finance_is_clean_except_skill_without_uses` asserts it is clean; projects that
+  rely on column meta opt in with `error`.
+- Tests added: `test_config.py` (`column_meta` values and rejection, new default),
+  `test_manifest.py::test_inherit_model_meta_*`, `test_check_target.py::test_column_meta_incomplete_*`,
+  `::test_inherit_model_clears_column_meta_rules`, `::test_column_meta_missing_message_names_the_fixes`,
+  `test_plan.py::test_column_meta_inherit_model_publishes_model_meta_on_columns`.
+- Evidence: `make verify` exit 0, 826 passed, 18 deselected. On the governance project,
+  `inherit_model` over a 2.0.13 manifest (no column meta in YAML) reproduces the
+  preview.177 column meta exactly (395 columns).

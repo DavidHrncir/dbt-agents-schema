@@ -126,10 +126,13 @@ def read_models(
     include_packages: bool = True,
     exclude_packages: Iterable[str] = (),
     root_package: str | None = None,
+    inherit_model_meta: bool = False,
 ) -> ManifestContent:
     """Select published models (SPEC 5.7) and build model, column and dependency records.
 
     `root_package` defaults to `metadata.project_name`; root models are always included.
+    `inherit_model_meta` (config `column_meta: inherit_model`) publishes each column's meta
+    as the model's meta merged under the column's own, column keys winning (SPEC 5.3).
     """
     root = root_package if root_package is not None else manifest.project_name
     if root is None:
@@ -156,11 +159,15 @@ def read_models(
         if package != root and (not include_packages or package in excluded):
             continue
 
-        models.append(_model(project, unique_id, node, config))
+        model = _model(project, unique_id, node, config)
+        models.append(model)
+        inherited = model.meta if inherit_model_meta else {}
         for col_name, col in (node.get("columns") or {}).items():
             if isinstance(col, dict):
                 name = str(col.get("name") or col_name)
-                columns.setdefault((unique_id, name), _column(project, unique_id, name, col))
+                columns.setdefault(
+                    (unique_id, name), _column(project, unique_id, name, col, inherited)
+                )
         depends_on = node.get("depends_on") or {}
         for upstream_id in depends_on.get("nodes") or ():
             upstream = str(upstream_id)
@@ -211,15 +218,22 @@ def _model(
     )
 
 
-def _column(project: str, model_id: str, name: str, col: Mapping[str, Any]) -> ColumnRecord:
+def _column(
+    project: str,
+    model_id: str,
+    name: str,
+    col: Mapping[str, Any],
+    inherited: Mapping[str, Any],
+) -> ColumnRecord:
     config = _mapping(col.get("config"))
+    own = _meta(col, config)
     return ColumnRecord(
         project=project,
         model_id=model_id,
         column_name=name,
         data_type=str(col.get("data_type") or ""),
         description=str(col.get("description") or ""),
-        meta=_meta(col, config),
+        meta={**inherited, **own} if inherited else own,
     )
 
 

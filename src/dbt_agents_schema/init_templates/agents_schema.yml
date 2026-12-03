@@ -6,6 +6,7 @@ version: 1
 # description: What this project's models cover
 include_packages: true        # also publish models from installed dbt packages
 exclude_packages: []          # package names never published
+column_meta: as_parsed        # or inherit_model: publish model meta on each column
 skills_dir: agents/skills
 environments:
   prod:
