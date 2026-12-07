@@ -15,6 +15,7 @@ from fakes import MANIFESTS, PROJECTS
 
 from dbt_agents_schema import cli
 from dbt_agents_schema.cli import main
+from dbt_agents_schema.plan import SPEC_VERSION
 
 HERE = Path(__file__).parent
 PROFILES_DIR = HERE / "fixtures"
@@ -416,9 +417,9 @@ def test_unpublish_refuses_newer_spec_version(
     db = tmp_path / "w.duckdb"
     publish_both(db, monkeypatch)
     con = duckdb.connect(str(db))
-    con.execute('UPDATE "AGENTS"."DBT_PROJECT" SET spec_version = 2')
+    con.execute(f'UPDATE "AGENTS"."DBT_PROJECT" SET spec_version = {SPEC_VERSION + 1}')
     con.close()
     before = table_counts(db, "AGENTS")
     assert main(["unpublish", "--env", "prod", "--project-dir", str(FINANCE), "--yes"]) == 2
-    assert "spec_version 2" in capsys.readouterr().err
+    assert f"spec_version {SPEC_VERSION + 1}" in capsys.readouterr().err
     assert table_counts(db, "AGENTS") == before

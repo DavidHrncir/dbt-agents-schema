@@ -1,0 +1,314 @@
+{
+  "semantic_models": [
+    {
+      "name": "campaign_performance",
+      "defaults": {
+        "agg_time_dimension": "spend_date"
+      },
+      "description": "Daily spend and clicks per campaign.",
+      "node_relation": {
+        "alias": "fct_campaign_performance",
+        "schema_name": "marketing_marts",
+        "database": "memory",
+        "relation_name": "\"memory\".\"marketing_marts\".\"fct_campaign_performance\""
+      },
+      "primary_entity": null,
+      "entities": [
+        {
+          "name": "campaign",
+          "type": "primary",
+          "description": "Campaign identifier.",
+          "label": null,
+          "role": null,
+          "expr": "campaign_id",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        },
+        {
+          "name": "channel",
+          "type": "foreign",
+          "description": "Normalized channel name.",
+          "label": null,
+          "role": null,
+          "expr": "channel",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        }
+      ],
+      "measures": [
+        {
+          "name": "spend",
+          "agg": "sum",
+          "description": "Spend in US dollars.",
+          "create_metric": false,
+          "expr": "spend_usd",
+          "agg_params": null,
+          "metadata": null,
+          "non_additive_dimension": null,
+          "agg_time_dimension": null,
+          "label": null,
+          "config": null
+        },
+        {
+          "name": "clicks",
+          "agg": "sum",
+          "description": "Clicks.",
+          "create_metric": false,
+          "expr": "clicks",
+          "agg_params": null,
+          "metadata": null,
+          "non_additive_dimension": null,
+          "agg_time_dimension": null,
+          "label": null,
+          "config": null
+        }
+      ],
+      "dimensions": [
+        {
+          "name": "spend_date",
+          "type": "time",
+          "description": "Day of spend.",
+          "label": null,
+          "is_partition": false,
+          "type_params": {
+            "time_granularity": "day",
+            "validity_params": null
+          },
+          "expr": "spend_date",
+          "metadata": null,
+          "config": null
+        }
+      ],
+      "label": null,
+      "metadata": null,
+      "config": null
+    },
+    {
+      "name": "channels",
+      "defaults": null,
+      "description": "Marketing channels.",
+      "node_relation": {
+        "alias": "dim_channels",
+        "schema_name": "marketing_marts",
+        "database": "memory",
+        "relation_name": "\"memory\".\"marketing_marts\".\"dim_channels\""
+      },
+      "primary_entity": null,
+      "entities": [
+        {
+          "name": "channel",
+          "type": "primary",
+          "description": "Normalized channel name.",
+          "label": null,
+          "role": null,
+          "expr": "channel",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        }
+      ],
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "channel_name",
+          "type": "categorical",
+          "description": "Normalized channel name.",
+          "label": null,
+          "is_partition": false,
+          "type_params": null,
+          "expr": "channel",
+          "metadata": null,
+          "config": null
+        }
+      ],
+      "label": null,
+      "metadata": null,
+      "config": null
+    }
+  ],
+  "metrics": [
+    {
+      "name": "spend",
+      "description": "Ad spend in US dollars.",
+      "type": "simple",
+      "type_params": {
+        "measure": {
+          "name": "spend",
+          "filter": null,
+          "alias": null,
+          "offset_window": null,
+          "offset_to_grain": null
+        },
+        "input_measures": [
+          {
+            "name": "spend",
+            "filter": null,
+            "alias": null,
+            "offset_window": null,
+            "offset_to_grain": null
+          }
+        ],
+        "numerator": null,
+        "denominator": null,
+        "expr": null,
+        "window": null,
+        "grain_to_date": null,
+        "metrics": null,
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": null
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Spend",
+      "config": null,
+      "time_granularity": null
+    },
+    {
+      "name": "clicks",
+      "description": "Clicks on ads.",
+      "type": "simple",
+      "type_params": {
+        "measure": {
+          "name": "clicks",
+          "filter": null,
+          "alias": null,
+          "offset_window": null,
+          "offset_to_grain": null
+        },
+        "input_measures": [
+          {
+            "name": "clicks",
+            "filter": null,
+            "alias": null,
+            "offset_window": null,
+            "offset_to_grain": null
+          }
+        ],
+        "numerator": null,
+        "denominator": null,
+        "expr": null,
+        "window": null,
+        "grain_to_date": null,
+        "metrics": null,
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": null
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Clicks",
+      "config": null,
+      "time_granularity": null
+    },
+    {
+      "name": "cost_per_click",
+      "description": "Spend divided by clicks.",
+      "type": "derived",
+      "type_params": {
+        "measure": null,
+        "input_measures": [],
+        "numerator": null,
+        "denominator": null,
+        "expr": "spend / nullif(clicks, 0)",
+        "window": null,
+        "grain_to_date": null,
+        "metrics": [
+          {
+            "name": "spend",
+            "filter": null,
+            "alias": null,
+            "offset_window": null,
+            "offset_to_grain": null
+          },
+          {
+            "name": "clicks",
+            "filter": null,
+            "alias": null,
+            "offset_window": null,
+            "offset_to_grain": null
+          }
+        ],
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": null
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Cost per click",
+      "config": null,
+      "time_granularity": null
+    }
+  ],
+  "project_configuration": {
+    "time_spine_table_configurations": [],
+    "metadata": null,
+    "dsi_package_version": {
+      "major_version": "0",
+      "minor_version": "0",
+      "patch_version": "0"
+    },
+    "time_spines": [
+      {
+        "node_relation": {
+          "alias": "dim_calendar",
+          "schema_name": "marketing",
+          "database": "memory",
+          "relation_name": "\"memory\".\"marketing\".\"dim_calendar\""
+        },
+        "primary_column": {
+          "name": "calendar_date",
+          "time_granularity": "day"
+        },
+        "custom_granularities": []
+      }
+    ]
+  },
+  "saved_queries": [
+    {
+      "name": "spend_by_channel",
+      "description": "Weekly spend per channel.",
+      "label": null,
+      "metadata": null,
+      "tags": [],
+      "query_params": {
+        "metrics": [
+          "spend",
+          "clicks"
+        ],
+        "group_by": [
+          "TimeDimension('metric_time', 'week')",
+          "Dimension('channel__channel_name')"
+        ],
+        "where": null,
+        "order_by": [],
+        "limit": 100
+      },
+      "exports": [
+        {
+          "name": "spend_by_channel",
+          "config": {
+            "export_as": "table",
+            "schema_name": "marketing_exports",
+            "alias": "spend_by_channel",
+            "database": null
+          }
+        }
+      ]
+    }
+  ]
+}

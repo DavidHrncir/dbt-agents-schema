@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
+## Unreleased (planned 0.4.0)
+
+Spec version **2**: six new tables and five new `DBT_PROJECT` columns for the dbt
+Semantic Layer. Upgrade every publisher that writes to a shared agents schema: a 0.3.x
+publisher refuses (exit 2) once a 0.4.0 publish has written `spec_version` 2. Existing
+tables are migrated in place (new columns added, new tables created).
+
+### Added
+
+- **dbt Semantic Layer publishing.** When `semantic_manifest.json` sits next to the
+  manifest (`dbt parse` writes both; CI needs no change), each publish writes
+  `DBT_SEMANTIC_MODEL`, `DBT_SEMANTIC_ENTITY`, `DBT_SEMANTIC_DIMENSION`, `DBT_METRIC`,
+  `DBT_SAVED_QUERY` and `DBT_METRIC_GROUP_BY`, the names valid in `group_by` and `where`
+  for each metric. Agents find a metric and build a `query_metrics` request for the dbt
+  MCP server from one SQL query. Reads both the newer semantic layer YAML and the older
+  measure-based one.
+- **`semantic_layer` config:** `publish`, `group_by`, and the non-secret `host` and
+  `environment_id` of the dbt platform deployment that serves the metrics, published in
+  `DBT_PROJECT` and the project overview.
+- **ROOT `semantic_layer`** and a "Governed metrics" section in every built-in analyst
+  skill: use the Semantic Layer for metric questions, SQL on models only as a fallback.
+- **Rules:** `semantic_manifest_missing` (warning), `semantic_manifest_mismatch` (error:
+  the semantic manifest and manifest come from different parses), `missing_metric_description`
+  (warning), and the hard error `semantic_manifest_invalid`.
+- **`--semantic-manifest`** on every command, and **`fetch-manifest --with-semantic-manifest`**
+  to publish exactly what a dbt platform job deployed.
+
 ## 0.3.1 — 2026-12-03
 
 Spec version 1 (unchanged). CI-only: no package code or behaviour changes.

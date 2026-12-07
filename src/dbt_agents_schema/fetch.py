@@ -71,8 +71,16 @@ def _urllib_http(url: str, headers: Mapping[str, str], timeout: float) -> HttpRe
 default_http: Http = _urllib_http
 
 
-def artifact_url(host: str, account_id: str, job_id: str) -> str:
-    """The Retrieve Job Artifact URL for manifest.json. Host may include `https://`."""
+MANIFEST = "manifest.json"
+SEMANTIC_MANIFEST = "semantic_manifest.json"
+ARTIFACTS = (MANIFEST, SEMANTIC_MANIFEST)
+
+
+def artifact_url(host: str, account_id: str, job_id: str, artifact: str = MANIFEST) -> str:
+    """The Retrieve Job Artifact URL for `artifact` (manifest.json or
+    semantic_manifest.json). Host may include `https://`."""
+    if artifact not in ARTIFACTS:
+        raise ValueError(f"unsupported artifact {artifact!r}; expected one of {ARTIFACTS}")
     bare = host.strip()
     if bare.startswith("https://"):
         bare = bare[len("https://") :]
@@ -86,7 +94,7 @@ def artifact_url(host: str, account_id: str, job_id: str) -> str:
     for flag, value in (("--account-id", account_id), ("--job-id", job_id)):
         if not value.isdigit():
             raise FetchError(f"{flag} must be a number (the id in the dbt platform URL)", 2)
-    return f"https://{bare}/api/v2/accounts/{account_id}/jobs/{job_id}/artifacts/manifest.json"
+    return f"https://{bare}/api/v2/accounts/{account_id}/jobs/{job_id}/artifacts/{artifact}"
 
 
 def fetch_manifest(
@@ -97,9 +105,11 @@ def fetch_manifest(
     token: str,
     out: Path,
     http: Http | None = None,
+    artifact: str = MANIFEST,
 ) -> Path:
-    """Download the manifest and write it to `out` atomically. Returns `out`."""
-    url = artifact_url(host, account_id, job_id)
+    """Download `artifact` (default the manifest) and write it to `out` atomically.
+    Returns `out`."""
+    url = artifact_url(host, account_id, job_id, artifact)
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
@@ -125,9 +135,9 @@ def fetch_manifest(
         )
     if response.status == 404:
         raise FetchError(
-            f"no manifest.json found for {where} (HTTP 404{_detail(response)}); check "
+            f"no {artifact} found for {where} (HTTP 404{_detail(response)}); check "
             "--account-id, --job-id and --host, and that the job has a run that generated "
-            "docs or a manifest",
+            + ("docs or a manifest" if artifact == MANIFEST else "a semantic manifest"),
             2,
         )
     if response.status != 200:
@@ -144,9 +154,19 @@ def fetch_manifest(
             "check --host points at the dbt platform API",
             3,
         ) from None
-    if not isinstance(data, dict) or not isinstance(data.get("metadata"), dict):
+    if artifact == MANIFEST and (
+        not isinstance(data, dict) or not isinstance(data.get("metadata"), dict)
+    ):
         raise FetchError(
             f"the response for {where} is JSON but not a dbt manifest (no `metadata`)", 3
+        )
+    if artifact == SEMANTIC_MANIFEST and (
+        not isinstance(data, dict) or not isinstance(data.get("semantic_models"), list)
+    ):
+        raise FetchError(
+            f"the response for {where} is JSON but not a dbt semantic manifest "
+            "(no `semantic_models`)",
+            3,
         )
 
     out.parent.mkdir(parents=True, exist_ok=True)

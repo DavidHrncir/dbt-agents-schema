@@ -9,6 +9,13 @@ from typing import Any
 from dbt_agents_schema.config import load_config
 from dbt_agents_schema.manifest import load_manifest
 from dbt_agents_schema.plan import PROJECT_TABLES, TABLES, Plan, RunMetadata, build_plan
+from dbt_agents_schema.semantic import (
+    EMPTY,
+    SemanticContent,
+    default_path,
+    load_semantic_manifest,
+    read_semantic,
+)
 from dbt_agents_schema.skills import load_skills
 from dbt_agents_schema.writers import (
     EnsureResult,
@@ -42,7 +49,18 @@ def fixture_plan(
         git_sha="0" * 40,
         git_branch="main",
     )
-    return build_plan(config, manifest, skills, run)
+    return build_plan(
+        config, manifest, skills, run, semantic=fixture_semantic(name, config.project)
+    )
+
+
+def fixture_semantic(name: str, project: str) -> SemanticContent:
+    """Semantic layer records for fixture `name`, or empty when it has no semantic manifest."""
+    manifest = load_manifest(MANIFESTS / f"{name}.json")
+    loaded = load_semantic_manifest(default_path(MANIFESTS / f"{name}.json"))
+    if loaded is None:
+        return EMPTY
+    return read_semantic(loaded, project=project, manifest=manifest)
 
 
 class FakeWriter:

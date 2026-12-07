@@ -43,6 +43,9 @@ DEFAULT_RULES: Mapping[str, Severity] = MappingProxyType(
         "column_meta_incomplete": "off",
         "skill_without_uses": "warning",
         "skill_unresolved_uses": "error",
+        "semantic_manifest_missing": "warning",
+        "semantic_manifest_mismatch": "error",
+        "missing_metric_description": "warning",
     }
 )
 
@@ -120,6 +123,16 @@ class CheckConfig:
 
 
 @dataclass(frozen=True)
+class SemanticLayerConfig:
+    """Publishing of dbt Semantic Layer definitions (`semantic_layer`, SPEC 3)."""
+
+    publish: bool = True
+    group_by: bool = True
+    host: str | None = None
+    environment_id: str | None = None
+
+
+@dataclass(frozen=True)
 class Config:
     path: Path
     found: bool
@@ -134,6 +147,7 @@ class Config:
     environments: Mapping[str, EnvironmentConfig]
     check: CheckConfig
     column_meta: ColumnMeta = "as_parsed"
+    semantic_layer: SemanticLayerConfig = field(default_factory=SemanticLayerConfig)
 
 
 @dataclass(frozen=True)
@@ -245,6 +259,14 @@ def _build(
         rules=MappingProxyType(rules),
     )
     project, source = _resolve_project(path, project_dir, data, manifest_project_name)
+    sl_raw: dict[str, Any] = data.get("semantic_layer", {})
+    env_id = sl_raw.get("environment_id")
+    semantic_layer = SemanticLayerConfig(
+        publish=bool(sl_raw.get("publish", True)),
+        group_by=bool(sl_raw.get("group_by", True)),
+        host=sl_raw.get("host"),
+        environment_id=str(env_id) if env_id is not None else None,
+    )
     return Config(
         path=path,
         found=found,
@@ -259,6 +281,7 @@ def _build(
         environments=MappingProxyType(environments),
         check=check,
         column_meta=data.get("column_meta", "as_parsed"),
+        semantic_layer=semantic_layer,
     )
 
 

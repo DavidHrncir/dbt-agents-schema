@@ -17,7 +17,7 @@ import pytest
 from fakes import MANIFESTS, PROJECTS, create_dbt_labs_tables
 
 from dbt_agents_schema.config import ResolvedTarget
-from dbt_agents_schema.plan import PROJECT_TABLES, TABLES
+from dbt_agents_schema.plan import PROJECT_TABLES, SPEC_VERSION, TABLES
 from dbt_agents_schema.publish import GitInfo, PublishOutcome, publish, unpublish
 from dbt_agents_schema.writers.duckdb import DuckDBWriter
 
@@ -232,13 +232,13 @@ def test_4_migrates_dbt_labs_tables(db: Path, do_publish: Publisher) -> None:
 def test_5_newer_spec_version_refuses(db: Path, do_publish: Publisher) -> None:
     do_publish("marketing")
     c = duckdb.connect(str(db))
-    c.execute(f'UPDATE "{SCHEMA}"."DBT_PROJECT" SET spec_version = 2')
+    c.execute(f'UPDATE "{SCHEMA}"."DBT_PROJECT" SET spec_version = {SPEC_VERSION + 1}')
     c.close()
     before = snapshot(db)
 
     outcome = do_publish("finance")
     assert outcome.exit_code == 2
-    assert "spec_version 2" in do_publish.output["finance"]
+    assert f"spec_version {SPEC_VERSION + 1}" in do_publish.output["finance"]
     assert snapshot(db) == before
 
 

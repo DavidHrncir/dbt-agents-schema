@@ -13,7 +13,13 @@ from fakes import fixture_plan
 
 from dbt_agents_schema.config import ResolvedTarget
 from dbt_agents_schema.credentials import Connection
-from dbt_agents_schema.plan import PROJECT_TABLES, TABLE_COLUMNS, TABLES, Plan
+from dbt_agents_schema.plan import (
+    PROJECT_TABLES,
+    SHARED_ROOT_KEYS,
+    TABLE_COLUMNS,
+    TABLES,
+    Plan,
+)
 from dbt_agents_schema.writers import MissingExtraError, WarehouseError, Writer
 from dbt_agents_schema.writers.databricks import DatabricksWriter
 
@@ -115,7 +121,7 @@ def test_exact_predicates(plan: Plan) -> None:
         )
         assert s.params == {"project": "finance"}
     root = by_table["ROOT"]
-    shared = ("overview", "project", "model", "column", "dependency", "skill_use")
+    shared = SHARED_ROOT_KEYS
     keys = ", ".join(f":root_key_{i}" for i in range(len(shared) + 2))
     assert root.sql.startswith(
         f"INSERT INTO {T}.`ROOT` REPLACE WHERE `provider` = :provider AND "
@@ -165,7 +171,7 @@ def test_stage_inserts_are_bound_and_batched(plan: Plan) -> None:
         fills = [
             s
             for s in con.matching(r"^INSERT INTO \S+`_DBT_AGENTS_SCHEMA_STAGE_\w+` VALUES")
-            if f"_STAGE_{table}_" in s.sql
+            if re.search(rf"_STAGE_{table}_[0-9a-f]{{8}}`", s.sql)
         ]
         rows = plan.rows(table)
         assert len(fills) == (len(rows) + 2) // 3, table

@@ -70,6 +70,11 @@ include_packages: true           # default true: also publish models from instal
 exclude_packages: []             # package names never published, even when include_packages is true
 column_meta: as_parsed           # as_parsed | inherit_model — see 5.3
 skills_dir: agents/skills        # default agents/skills; missing directory = no skills
+semantic_layer:                  # optional; see 5.8
+  publish: true                  # default true: publish when semantic_manifest.json exists
+  group_by: true                 # default true: publish DBT_METRIC_GROUP_BY
+  host: cloud.getdbt.com         # optional; dbt platform host serving the Semantic Layer
+  environment_id: 123456         # optional; deployment environment that serves it
 environments:                    # default: the prod and dev entries shown here
   prod:
     credentials: env             # env | dbt_profile
@@ -207,7 +212,10 @@ one place per writer.
 | json | VARIANT | JSON | STRING (JSON text) | JSON |
 
 Table names are uppercase: `ROOT`, `DBT_PROJECT`, `DBT_MODEL`, `DBT_COLUMN`,
-`DBT_DEPENDENCY`, `SKILL_USE`. Column names are lowercase, except on Snowflake, where
+`DBT_DEPENDENCY`, `SKILL_USE`, and the Semantic Layer tables `DBT_SEMANTIC_MODEL`,
+`DBT_SEMANTIC_ENTITY`, `DBT_SEMANTIC_DIMENSION`, `DBT_METRIC`, `DBT_METRIC_GROUP_BY`,
+`DBT_SAVED_QUERY` (5.8-5.13). Every table except `ROOT` carries `project`, and a publish
+replaces only its own project's rows in every one of them. Column names are lowercase, except on Snowflake, where
 table and column names are stored uppercase (quoted) so unquoted SQL such as
 `SELECT project FROM DBT_MODEL` resolves on every warehouse. Primary keys are declared
 where the warehouse supports informational constraints; uniqueness is guaranteed by the
@@ -305,7 +313,8 @@ Rows this tool owns, all with `provider = 'dbt'`:
 
 | key | Owner | Content |
 | --- | --- | --- |
-| `overview`, `project`, `model`, `column`, `dependency`, `skill_use` | shared | Fixed text from code describing each table and that rows carry `project`. Every publish rewrites these identically. |
+| `overview`, `project`, `model`, `column`, `dependency`, `skill_use`, `semantic_model`, `semantic_entity`, `semantic_dimension`, `metric`, `metric_group_by`, `saved_query` | shared | Fixed text from code describing each table and that rows carry `project`. Every publish rewrites these identically. |
+| `semantic_layer` | shared | Fixed text: how an agent answers a metric question (find it in `DBT_METRIC`, take group-by names from `DBT_METRIC_GROUP_BY`, run it through the dbt Semantic Layer via the dbt MCP server, fall back to SQL only when no metric fits). |
 | `skill/dbt-agents-schema-analyst` | shared | The built-in analyst skill for the destination warehouse (section 9). |
 | `project/<project>` | one project | Markdown overview: project, dbt project name, owner, description, environment, repo, git SHA, published time, counts, and an example filter query. |
 | `skill/<project>/<path>` | one project | One per skill file; `<path>` is the file path under `skills_dir` without `.md`, using `/`. |
@@ -319,6 +328,71 @@ Rows this tool owns, all with `provider = 'dbt'`:
 - Dependencies: every entry in each published model's `depends_on.nodes`, including
   edges to sources, seeds, snapshots and unpublished models.
 - Output order is deterministic: sort every table's rows by primary key.
+
+### 5.8 Semantic Layer source and `DBT_SEMANTIC_MODEL`
+
+Source: `semantic_manifest.json`, which `dbt parse` writes next to `manifest.json` and
+which the dbt platform deploys to the Semantic Layer. Default path: `semantic_manifest.json`
+beside a manifest named `manifest.json`, else `<name>.semantic_manifest.json` beside
+`<name>.json`; `--semantic-manifest` overrides. A missing file publishes no Semantic
+Layer rows (rule `semantic_manifest_missing` when the manifest declares semantic models
+or metrics). `manifest.json` supplies `unique_id`, `model_id` and `meta`, which the
+semantic manifest omits. Both YAML formats are read: simple metrics with
+`metric_aggregation_params` (newer) and simple metrics that reference a measure (older).
+`semantic_layer.publish: false` publishes none of 5.8-5.13.
+
+`DBT_SEMANTIC_MODEL` — PK (project, name): project, name, unique_id, model_id, label,
+description (text), relation_name, database_name, schema_name, alias, primary_entity
+(`primary_entity`, else the entity of type `primary`), agg_time_dimension, meta (json).
+
+### 5.9 `DBT_SEMANTIC_ENTITY`
+
+PK (project, semantic_model, name): project, semantic_model, name, entity_type
+(`primary` | `unique` | `natural` | `foreign`), expr (text), label, description (text).
+
+### 5.10 `DBT_SEMANTIC_DIMENSION`
+
+PK (project, semantic_model, name): project, semantic_model, name, qualified_name
+(`<primary entity>__<name>`, or `name` without a primary entity), dimension_type
+(`categorical` | `time`), expr (text), time_granularity (time dimensions only), label,
+description (text).
+
+### 5.11 `DBT_METRIC`
+
+PK (project, name): project, name, unique_id, label, metric_type (lowercase), description
+(text), semantic_model, agg, expr (text), agg_time_dimension (simple, cumulative and
+conversion metrics; null for ratio and derived), metric_filter (text: the metric's
+`where_sql_template`s joined with ` AND `, else its measure's filter), input_metrics
+(json array: ratio numerator and denominator, or derived inputs), type_params (json), meta
+(json).
+
+### 5.12 `DBT_METRIC_GROUP_BY` (derived)
+
+PK (project, metric_name, group_by): project, metric_name, group_by, group_by_type
+(`time_dimension` | `dimension` | `entity`), semantic_model, dimension_name, entity_path
+(json array), time_granularity, description (text). For a metric aggregating in
+semantic model M:
+
+- `metric_time`, typed `time_dimension`, from M's agg_time_dimension;
+- each entity of M, typed `entity`;
+- each dimension of M as `<primary entity of M>__<dimension>`;
+- for each entity e of M and each other model J holding e as primary, unique or natural:
+  each dimension of J as `e__<dimension>`; and for each other entity f of J and each model
+  K (not J, not M) holding f as primary, unique or natural: `e__f__<dimension>`;
+- the first path wins when a name repeats.
+
+Ratio and derived metrics get the intersection of their inputs' names. The dbt Semantic
+Layer stays authoritative (`get_dimensions`); `semantic_layer.group_by: false` writes no
+rows.
+
+### 5.13 `DBT_SAVED_QUERY`
+
+PK (project, name): project, name, unique_id, label, description (text), metrics,
+group_by, where_filters, order_by, exports (json arrays, as in the semantic manifest),
+query_limit (integer).
+
+`DBT_PROJECT` gains semantic_model_count, metric_count, saved_query_count (integer) and
+semantic_layer_host, semantic_layer_environment_id (varchar, from `semantic_layer`).
 
 ---
 
@@ -408,6 +482,7 @@ and `line`, optional `node` (unique_id or skill key). Severity comes from
 | `project_key_invalid` | Resolved `project` fails the pattern. |
 | `skill_key_duplicate` | Two skill files map to the same key, compared case-insensitively. |
 | `skill_frontmatter_invalid` | Frontmatter is present but not valid YAML. |
+| `semantic_manifest_invalid` | The semantic manifest exists but is not JSON or has no `semantic_models` list. |
 
 **Configurable rules**
 
@@ -423,6 +498,9 @@ and `line`, optional `node` (unique_id or skill key). Severity comes from
 | `column_meta_missing` | off | No column of any published model has a non-empty `meta`, after `column_meta` is applied (5.3). Projects whose agents rely on column `meta` set it to `error`. |
 | `column_meta_incomplete` | off | A published model has a non-empty `meta` but some of its columns have empty `meta`, after `column_meta` is applied. One finding per model, naming the count and up to five columns, at the model's properties file. Projects that copy model `meta` onto every column set it to `error`. |
 | `skill_without_uses` | warning | Skill file has no `uses` frontmatter. |
+| `semantic_manifest_missing` | warning | The manifest declares semantic models or metrics but no semantic manifest exists at the resolved path. |
+| `semantic_manifest_mismatch` | error | A semantic model's `node_relation.relation_name` differs from its dbt model's `relation_name` in the manifest: the files come from different `dbt parse` runs. One finding per semantic model. |
+| `missing_metric_description` | warning | A published metric has an empty description. |
 | `skill_unresolved_uses` | error | A `uses.schemas` entry is not the schema of any published model and not in `external_schemas`; or a `uses.tables` entry does not match any published model's `schema.alias` or `database.schema.alias` (case-insensitive) and its schema is not in `external_schemas`. |
 
 **`sampled_values_in_description` heuristics** (case-insensitive; match any):
@@ -496,6 +574,10 @@ under `src/dbt_agents_schema/skills/`. Publish the one matching the destination 
   downstream lineage over `DBT_DEPENDENCY`, joining back to `DBT_MODEL` on `unique_id`
   across projects.
 - Show listing skills (`key LIKE 'skill/%'`) and reading `SKILL_USE`.
+- Tell the agent to answer metric questions from the dbt Semantic Layer: find the metric
+  in `DBT_METRIC`, its names in `DBT_METRIC_GROUP_BY`, curated requests in
+  `DBT_SAVED_QUERY`, where it runs in `DBT_PROJECT`, and show a `query_metrics` payload
+  (a `json` block, not parsed as SQL).
 - Use only valid SQL for its dialect. A test parses every SQL block with `sqlglot` in
   the matching dialect.
 
@@ -586,6 +668,10 @@ when it is installed.
 ## 11. Versioning
 
 - Package: SemVer, starting at `0.1.0`.
-- Spec: integer `spec_version`, currently `1`, written to every `DBT_PROJECT` row.
+- Spec: integer `spec_version`, currently `2`, written to every `DBT_PROJECT` row.
+  Version 2 added the Semantic Layer tables (5.8-5.13) and five `DBT_PROJECT` columns. It
+  is a bump, not a minor change, because a version 1 publisher would leave a project's
+  rows in the new tables untouched (stale) when it republishes; the spec version guard
+  stops it instead.
 - Adding a nullable column is a minor change. Renaming or removing anything requires a
   spec version bump and a migration note.

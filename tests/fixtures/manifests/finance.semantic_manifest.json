@@ -1,0 +1,417 @@
+{
+  "semantic_models": [
+    {
+      "name": "revenue",
+      "defaults": {
+        "agg_time_dimension": "invoice_date"
+      },
+      "description": "Recognized revenue per invoice in US dollars.",
+      "node_relation": {
+        "alias": "fct_revenue",
+        "schema_name": "finance_marts",
+        "database": "memory",
+        "relation_name": "\"memory\".\"finance_marts\".\"fct_revenue\""
+      },
+      "primary_entity": null,
+      "entities": [
+        {
+          "name": "revenue_line",
+          "type": "primary",
+          "description": "One recognized revenue line.",
+          "label": null,
+          "role": null,
+          "expr": "invoice_date || customer_id",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        },
+        {
+          "name": "customer",
+          "type": "foreign",
+          "description": "Invoiced customer.",
+          "label": null,
+          "role": null,
+          "expr": "customer_id",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        }
+      ],
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "invoice_date",
+          "type": "time",
+          "description": "Date the revenue is recognized.",
+          "label": null,
+          "is_partition": false,
+          "type_params": {
+            "time_granularity": "day",
+            "validity_params": null
+          },
+          "expr": "invoice_date",
+          "metadata": null,
+          "config": null
+        }
+      ],
+      "label": null,
+      "metadata": null,
+      "config": null
+    },
+    {
+      "name": "customers",
+      "defaults": null,
+      "description": "Customers that have been invoiced.",
+      "node_relation": {
+        "alias": "dim_customers",
+        "schema_name": "finance_marts",
+        "database": "memory",
+        "relation_name": "\"memory\".\"finance_marts\".\"dim_customers\""
+      },
+      "primary_entity": null,
+      "entities": [
+        {
+          "name": "customer",
+          "type": "primary",
+          "description": "Customer identifier.",
+          "label": null,
+          "role": null,
+          "expr": "customer_id",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        }
+      ],
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "tier",
+          "type": "categorical",
+          "description": "Customer tier.",
+          "label": null,
+          "is_partition": false,
+          "type_params": null,
+          "expr": "'gold'",
+          "metadata": null,
+          "config": null
+        }
+      ],
+      "label": null,
+      "metadata": null,
+      "config": null
+    },
+    {
+      "name": "payments",
+      "defaults": {
+        "agg_time_dimension": "paid_at"
+      },
+      "description": "One row per customer payment.",
+      "node_relation": {
+        "alias": "fct_payments",
+        "schema_name": "finance_marts",
+        "database": "memory",
+        "relation_name": "\"memory\".\"finance_marts\".\"fct_payments\""
+      },
+      "primary_entity": null,
+      "entities": [
+        {
+          "name": "payment",
+          "type": "primary",
+          "description": "Payment identifier.",
+          "label": null,
+          "role": null,
+          "expr": "payment_id",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        },
+        {
+          "name": "invoice",
+          "type": "foreign",
+          "description": "Invoice the payment settles.",
+          "label": null,
+          "role": null,
+          "expr": "invoice_id",
+          "config": {
+            "meta": {}
+          },
+          "metadata": null
+        }
+      ],
+      "measures": [],
+      "dimensions": [
+        {
+          "name": "paid_at",
+          "type": "time",
+          "description": "Time the payment cleared.",
+          "label": null,
+          "is_partition": false,
+          "type_params": {
+            "time_granularity": "day",
+            "validity_params": null
+          },
+          "expr": "paid_at",
+          "metadata": null,
+          "config": null
+        }
+      ],
+      "label": null,
+      "metadata": null,
+      "config": null
+    }
+  ],
+  "metrics": [
+    {
+      "name": "revenue_usd",
+      "description": "Recognized revenue in US dollars.",
+      "type": "simple",
+      "type_params": {
+        "measure": null,
+        "input_measures": [],
+        "numerator": null,
+        "denominator": null,
+        "expr": "revenue_usd",
+        "window": null,
+        "grain_to_date": null,
+        "metrics": null,
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": {
+          "semantic_model": "revenue",
+          "agg": "sum",
+          "agg_params": {
+            "percentile": null,
+            "use_discrete_percentile": false,
+            "use_approximate_percentile": false
+          },
+          "agg_time_dimension": "invoice_date",
+          "non_additive_dimension": null,
+          "expr": "revenue_usd"
+        }
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Revenue (USD)",
+      "config": null,
+      "time_granularity": null
+    },
+    {
+      "name": "invoiced_customers",
+      "description": "Distinct customers with recognized revenue.",
+      "type": "simple",
+      "type_params": {
+        "measure": null,
+        "input_measures": [],
+        "numerator": null,
+        "denominator": null,
+        "expr": "customer_id",
+        "window": null,
+        "grain_to_date": null,
+        "metrics": null,
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": {
+          "semantic_model": "revenue",
+          "agg": "count_distinct",
+          "agg_params": {
+            "percentile": null,
+            "use_discrete_percentile": false,
+            "use_approximate_percentile": false
+          },
+          "agg_time_dimension": "invoice_date",
+          "non_additive_dimension": null,
+          "expr": "customer_id"
+        }
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Invoiced customers",
+      "config": null,
+      "time_granularity": null
+    },
+    {
+      "name": "revenue_per_customer",
+      "description": "Revenue in US dollars per invoiced customer.",
+      "type": "ratio",
+      "type_params": {
+        "measure": null,
+        "input_measures": [],
+        "numerator": {
+          "name": "revenue_usd",
+          "filter": null,
+          "alias": null,
+          "offset_window": null,
+          "offset_to_grain": null
+        },
+        "denominator": {
+          "name": "invoiced_customers",
+          "filter": null,
+          "alias": null,
+          "offset_window": null,
+          "offset_to_grain": null
+        },
+        "expr": null,
+        "window": null,
+        "grain_to_date": null,
+        "metrics": null,
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": null
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Revenue per customer",
+      "config": null,
+      "time_granularity": null
+    },
+    {
+      "name": "payments_received",
+      "description": "Amount paid by customers.",
+      "type": "simple",
+      "type_params": {
+        "measure": null,
+        "input_measures": [],
+        "numerator": null,
+        "denominator": null,
+        "expr": "amount",
+        "window": null,
+        "grain_to_date": null,
+        "metrics": null,
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": {
+          "semantic_model": "payments",
+          "agg": "sum",
+          "agg_params": {
+            "percentile": null,
+            "use_discrete_percentile": false,
+            "use_approximate_percentile": false
+          },
+          "agg_time_dimension": "paid_at",
+          "non_additive_dimension": null,
+          "expr": "amount"
+        }
+      },
+      "filter": {
+        "where_filters": [
+          {
+            "where_sql_template": "{{ Dimension('payment__paid_at') }} is not null"
+          }
+        ]
+      },
+      "metadata": null,
+      "label": "Payments received",
+      "config": null,
+      "time_granularity": null
+    },
+    {
+      "name": "unpaid_revenue",
+      "description": "",
+      "type": "derived",
+      "type_params": {
+        "measure": null,
+        "input_measures": [],
+        "numerator": null,
+        "denominator": null,
+        "expr": "revenue_usd - payments_received",
+        "window": null,
+        "grain_to_date": null,
+        "metrics": [
+          {
+            "name": "revenue_usd",
+            "filter": null,
+            "alias": null,
+            "offset_window": null,
+            "offset_to_grain": null
+          },
+          {
+            "name": "payments_received",
+            "filter": null,
+            "alias": null,
+            "offset_window": null,
+            "offset_to_grain": null
+          }
+        ],
+        "conversion_type_params": null,
+        "cumulative_type_params": null,
+        "join_to_timespine": false,
+        "fill_nulls_with": null,
+        "is_private": false,
+        "metric_aggregation_params": null
+      },
+      "filter": null,
+      "metadata": null,
+      "label": "Unpaid revenue",
+      "config": null,
+      "time_granularity": null
+    }
+  ],
+  "project_configuration": {
+    "time_spine_table_configurations": [],
+    "metadata": null,
+    "dsi_package_version": {
+      "major_version": "0",
+      "minor_version": "0",
+      "patch_version": "0"
+    },
+    "time_spines": [
+      {
+        "node_relation": {
+          "alias": "dim_calendar",
+          "schema_name": "finance",
+          "database": "memory",
+          "relation_name": "\"memory\".\"finance\".\"dim_calendar\""
+        },
+        "primary_column": {
+          "name": "calendar_date",
+          "time_granularity": "day"
+        },
+        "custom_granularities": []
+      }
+    ]
+  },
+  "saved_queries": [
+    {
+      "name": "revenue_by_month",
+      "description": "Monthly revenue by customer tier.",
+      "label": "Revenue by month",
+      "metadata": null,
+      "tags": [],
+      "query_params": {
+        "metrics": [
+          "revenue_usd"
+        ],
+        "group_by": [
+          "TimeDimension('metric_time', 'month')",
+          "Dimension('customer__tier')"
+        ],
+        "where": {
+          "where_filters": [
+            {
+              "where_sql_template": "{{ TimeDimension('metric_time', 'day') }} >= '2026-01-01'"
+            }
+          ]
+        },
+        "order_by": [],
+        "limit": null
+      },
+      "exports": []
+    }
+  ]
+}

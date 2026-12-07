@@ -1,6 +1,6 @@
 # dbt-agents-schema implementation guide
 
-This guide covers dbt-agents-schema 0.3.1 (spec v1). It is for teams adding an agents
+This guide covers dbt-agents-schema 0.3.1 (spec v1) and the unreleased Semantic Layer support (spec v2). It is for teams adding an agents
 schema to their own dbt project, so AI agents can find and query their data.
 
 ## What it does
@@ -127,6 +127,11 @@ fails when it is stale.
 | `exclude_packages` | list of string | `[]` | Package names never published, even when include_packages is true. |
 | `column_meta` | `as_parsed` \| `inherit_model` | `"as_parsed"` | Column meta to publish. as_parsed: each column's own meta from the manifest. inherit_model: the model's meta merged under the column's own meta (column keys win). dbt-core and dbt Fusion 2.0+ do not copy model meta onto columns. |
 | `skills_dir` | string | `"agents/skills"` | Directory of markdown skill files, relative to the project. A missing directory means no skills. |
+| `semantic_layer` | mapping | none | dbt Semantic Layer definitions, read from semantic_manifest.json next to manifest.json (dbt parse writes both). |
+| `semantic_layer.publish` | boolean | `true` | Publish semantic models, metrics and saved queries when semantic_manifest.json is present. |
+| `semantic_layer.group_by` | boolean | `true` | Also publish DBT_METRIC_GROUP_BY: the group-by names valid for each metric. |
+| `semantic_layer.host` | string | none | dbt platform host serving the Semantic Layer and the dbt MCP server, such as cloud.getdbt.com. Published so agents know where to run metrics. Not a secret. |
+| `semantic_layer.environment_id` | ['integer', 'string'] | none | dbt platform deployment environment ID whose Semantic Layer serves these metrics (the MCP header x-dbt-prod-environment-id). Not a secret. |
 | `environments` | mapping | prod (credentials: env, schema: AGENTS) and dev (credentials: dbt_profile, schema: "{{ target_schema }}_AGENTS") | Named publish targets. Names match ^[a-z][a-z0-9_]{0,30}$. |
 | `environments.<name>.credentials` | `env` \| `dbt_profile` | required | env = WAREHOUSE_CREDENTIALS from the environment (CI); dbt_profile = the project's dbt profile (developers). |
 | `environments.<name>.database` | string | from the credentials | Snowflake database, BigQuery project, Databricks catalog or DuckDB catalog. Template allowed. |
@@ -157,6 +162,9 @@ fails when it is stale.
 | `check.rules.column_meta_incomplete` | `error` \| `warning` \| `off` | `"off"` | A published model has a non-empty meta but some of its columns have none. One finding per model; set error when every column of such a model should carry meta. |
 | `check.rules.skill_without_uses` | `error` \| `warning` \| `off` | `"warning"` | A skill file has no uses frontmatter. |
 | `check.rules.skill_unresolved_uses` | `error` \| `warning` \| `off` | `"error"` | A uses.schemas or uses.tables entry matches no published model and is not in external_schemas. |
+| `check.rules.semantic_manifest_missing` | `error` \| `warning` \| `off` | `"warning"` | manifest.json has semantic models or metrics but no semantic_manifest.json sits next to it, so no metrics are published. |
+| `check.rules.semantic_manifest_mismatch` | `error` \| `warning` \| `off` | `"error"` | semantic_manifest.json and manifest.json come from different dbt parse runs: a semantic model reads another table than its dbt model. |
+| `check.rules.missing_metric_description` | `error` \| `warning` \| `off` | `"warning"` | A published metric has an empty description. |
 
 <!-- END CONFIG REFERENCE -->
 
@@ -203,7 +211,9 @@ uses:
 
 These options work with every command: `--project-dir` (default `.`), `--config`
 (default `<project-dir>/agents_schema.yml`), `--manifest` (default
-`<project-dir>/target/manifest.json`). `dbt-agents-schema --version` prints the version.
+`<project-dir>/target/manifest.json`), `--semantic-manifest` (default
+`semantic_manifest.json` next to the manifest, or `<name>.semantic_manifest.json` next to
+a manifest saved as `<name>.json`). `dbt-agents-schema --version` prints the version.
 
 | Command | Options | What it does |
 | --- | --- | --- |
@@ -211,7 +221,7 @@ These options work with every command: `--project-dir` (default `.`), `--config`
 | `dbt-agents-schema publish` | `--env`, `--target`, `--profiles-dir`, `--dry-run`, `--force-takeover` | Checks (including `manifest_target_mismatch` for `--env`), plans and replaces this project's rows in the agents schema for environment `--env`. `--dry-run` prints the plan and target schema without connecting. `--force-takeover` overrides the ownership guard (exit 4). |
 | `dbt-agents-schema unpublish` | `--env`, `--target`, `--profiles-dir`, `--project`, `--yes` | Deletes one project's rows, including its `ROOT` rows. `--project` defaults to this project's key. Without `--yes` it asks for confirmation, and refuses when stdin is not a terminal. |
 | `dbt-agents-schema init` | `--ci github\|gitlab\|none`, `--force` | Writes starter files (see [Install](#install)). |
-| `dbt-agents-schema fetch-manifest` | `--account-id`, `--job-id`, `--host`, `--out` | Downloads the latest `manifest.json` of a dbt platform job (see [dbt platform projects](#dbt-platform-projects)). |
+| `dbt-agents-schema fetch-manifest` | `--account-id`, `--job-id`, `--host`, `--out`, `--with-semantic-manifest` | Downloads the latest `manifest.json` of a dbt platform job (see [dbt platform projects](#dbt-platform-projects)). `--with-semantic-manifest` also downloads that job's `semantic_manifest.json` next to it. |
 | `dbt-agents-schema write-parse-profile` | `--out`, `--env` | Writes `<out>/profiles.yml` (mode 0600) so CI can run `dbt parse`. With `--env NAME` and a `parse_target` on that environment, the profile is built from `parse_target` with placeholder credentials, and `WAREHOUSE_CREDENTIALS` is not read (see [Production parse target](#production-parse-target)). Otherwise it is built from `WAREHOUSE_CREDENTIALS`. Either way the file holds no secrets. Never overwrites an existing file. |
 
 `--target` and `--profiles-dir` only apply to environments with
@@ -517,9 +527,64 @@ host.
 Choose a job that runs on your production environment and generates docs or runs
 `dbt build`, so the manifest matches what is deployed.
 
+Add `--with-semantic-manifest` to download the job's `semantic_manifest.json` as well
+(from `/artifacts/semantic_manifest.json`). This is the file the dbt platform deploys to
+the Semantic Layer, so the metrics published to the agents schema are exactly the ones
+the Semantic Layer serves, rather than what was on `main` at merge time.
+
+## dbt Semantic Layer
+
+`dbt parse` writes `target/semantic_manifest.json` next to `manifest.json`. When it is
+there (and `semantic_layer.publish` is not `false`), every publish also writes the
+project's semantic models, entities, dimensions, metrics and saved queries, plus
+`DBT_METRIC_GROUP_BY`: for each metric, every name an agent can pass as a `group_by`
+(for example `plant__plant_name` or `metric_time`). CI needs no extra step: the workflow
+already runs `dbt parse`, and parsing reads no warehouse data. Both the newer semantic
+layer YAML (simple metrics with `agg` and `expr`) and the older one (metrics that point
+at measures) are read.
+
+The agents schema describes metrics; it does not run them. MetricFlow compiles each
+request to SQL at query time, so a governed number comes from the dbt Semantic Layer.
+The ROOT row `semantic_layer` and the built-in analyst skill tell agents to:
+
+1. find the metric in `DBT_METRIC` and its valid group-by names in `DBT_METRIC_GROUP_BY`
+   (one SQL query, instead of `list_metrics` and `get_dimensions` calls);
+2. check `DBT_SAVED_QUERY` for a curated request;
+3. run it with the dbt MCP server tool `query_metrics` (or `get_metrics_compiled_sql`)
+   against the environment in `DBT_PROJECT.semantic_layer_environment_id`;
+4. fall back to SQL on `DBT_MODEL` only when no metric fits, and say so.
+
+Set `semantic_layer.host` and `semantic_layer.environment_id` so agents know which dbt
+platform deployment serves the metrics. Neither is a secret; the agent still needs its
+own token for the dbt MCP server.
+
+```yaml
+semantic_layer:
+  host: cloud.getdbt.com       # dbt platform access URL host
+  environment_id: 123456       # deployment environment that serves the Semantic Layer
+```
+
+Timing: CI publishes at merge, while the dbt platform updates the Semantic Layer when its
+production job runs. Until that job runs, a new or changed metric can be in the agents
+schema before the Semantic Layer serves it. To avoid that gap, publish from the job's
+artifacts: `fetch-manifest --with-semantic-manifest`, then `publish`.
+
+`DBT_METRIC_GROUP_BY` is derived from the semantic manifest with MetricFlow's join rules
+(dimensions of the metric's own semantic model through its primary entity, one join to a
+model that holds the entity as primary, unique or natural, and one more join from
+there). If the Semantic Layer rejects a name, the MCP tool `get_dimensions` is the
+authority. Set `semantic_layer.group_by: false` to skip the table.
+
+Check rules: `semantic_manifest_missing` (warning) when the manifest defines metrics but
+no semantic manifest is found; `semantic_manifest_mismatch` (error) when the two files
+come from different `dbt parse` runs, so a semantic model would point at another table
+than its dbt model (for example a semantic manifest left over from a dev parse); and
+`missing_metric_description` (warning).
+
 ## What gets published
 
-Six tables in the agents schema. Table names are uppercase. Column names are lowercase,
+Twelve tables in the agents schema: six for models, lineage and skills, and six for the
+dbt Semantic Layer (empty for a project without one). Table names are uppercase. Column names are lowercase,
 except on Snowflake, where both are stored uppercase so unquoted SQL such as
 `SELECT project FROM DBT_MODEL` works on every warehouse. `json` columns are `VARIANT`
 on Snowflake, `JSON` on BigQuery and DuckDB, and JSON text in a `STRING` on Databricks.
@@ -538,9 +603,11 @@ search all of them.
 | `environment` | The environment used for this publish, for example `prod` |
 | `repo_url`, `git_sha`, `git_branch` | Where the publish came from; `repo_url` drives the ownership guard (exit 4) |
 | `dbt_version`, `manifest_generated_at` | From the manifest |
-| `publisher_version`, `spec_version` | The dbt-agents-schema version and table layout version (`1`) |
+| `publisher_version`, `spec_version` | The dbt-agents-schema version and table layout version (`2`) |
 | `published_at` | UTC time of the publish |
 | `model_count`, `column_count`, `dependency_count`, `skill_count` | Rows written |
+| `semantic_model_count`, `metric_count`, `saved_query_count` | Semantic Layer rows written |
+| `semantic_layer_host`, `semantic_layer_environment_id` | From `semantic_layer` in `agents_schema.yml`: where agents run this project's metrics (null when not set) |
 
 **`DBT_MODEL`**: one row per published model. Key: `project`, `unique_id`.
 
@@ -580,12 +647,58 @@ front matter). Key: `project`, `skill_key`, `use_kind`, `object_ref`.
 | `use_kind`, `object_ref` | `table` or `schema`, and the reference as written in `uses` (for example `FINANCE_MARTS.FCT_PAYMENTS` or `finance_marts`) |
 | `provider` | Always `dbt` |
 
+**`DBT_SEMANTIC_MODEL`**: one row per semantic model. Key: `project`, `name`.
+
+| Column | Contents |
+| --- | --- |
+| `name`, `unique_id`, `label`, `description` | From the semantic model |
+| `model_id` | `unique_id` of the dbt model it reads (joins to `DBT_MODEL`) |
+| `relation_name`, `database_name`, `schema_name`, `alias` | The table MetricFlow reads |
+| `primary_entity`, `agg_time_dimension` | The entity that prefixes its dimensions, and its default time dimension |
+| `meta` | `json` |
+
+**`DBT_SEMANTIC_ENTITY`**: one row per entity (join key). Key: `project`,
+`semantic_model`, `name`. Columns: `entity_type` (`primary`, `unique`, `natural` or
+`foreign`), `expr`, `label`, `description`.
+
+**`DBT_SEMANTIC_DIMENSION`**: one row per dimension. Key: `project`, `semantic_model`,
+`name`. Columns: `qualified_name` (`<primary entity>__<dimension>`), `dimension_type`
+(`categorical` or `time`), `expr`, `time_granularity` (finest grain of a time
+dimension), `label`, `description`.
+
+**`DBT_METRIC`**: one row per metric. Key: `project`, `name`.
+
+| Column | Contents |
+| --- | --- |
+| `name`, `unique_id`, `label`, `description` | From the metric |
+| `metric_type` | `simple`, `ratio`, `derived`, `cumulative` or `conversion` |
+| `semantic_model`, `agg`, `expr`, `agg_time_dimension` | Where and how a simple (or cumulative, conversion) metric aggregates |
+| `metric_filter` | The metric's own `where` filter, as Jinja (`{{ Dimension('...') }} = ...`) |
+| `input_metrics` | `json` array: the numerator and denominator of a ratio, or the inputs of a derived metric |
+| `type_params`, `meta` | `json`: the full definition, and `meta` |
+
+**`DBT_METRIC_GROUP_BY`**: the names valid in `group_by` and `where` for each metric.
+Key: `project`, `metric_name`, `group_by`.
+
+| Column | Contents |
+| --- | --- |
+| `group_by` | The name to pass, for example `metric_time`, `plant__plant_name`, `inventory_position__material__material_group` or an entity such as `customer` |
+| `group_by_type` | `time_dimension`, `dimension` or `entity` |
+| `semantic_model`, `dimension_name` | Where the value comes from |
+| `entity_path` | `json` array: the join path |
+| `time_granularity`, `description` | Finest grain of a time dimension; the dimension's description |
+
+**`DBT_SAVED_QUERY`**: one row per saved query. Key: `project`, `name`. Columns:
+`label`, `description`, `metrics`, `group_by`, `where_filters`, `order_by`, `exports`
+(`json` arrays) and `query_limit`.
+
 **`ROOT`**: text documents for agents, keyed by `provider` (always `dbt` for this tool)
 and `key`; the text is in `content`.
 
 | `key` | Content |
 | --- | --- |
-| `overview`, `project`, `model`, `column`, `dependency`, `skill_use` | A description of each table, shared by every project |
+| `overview`, `project`, `model`, `column`, `dependency`, `skill_use`, `semantic_model`, `semantic_entity`, `semantic_dimension`, `metric`, `metric_group_by`, `saved_query` | A description of each table, shared by every project |
+| `semantic_layer` | How to answer metric questions: find the metric and its group-by names here, then run it through the dbt Semantic Layer |
 | `skill/dbt-agents-schema-analyst` | The built-in analyst skill for your warehouse's SQL dialect |
 | `project/<project>` | A markdown overview of one project, with an example query |
 | `skill/<project>/<path>` | One per skill file, `<path>` being its path under `skills_dir` without `.md` |
@@ -613,6 +726,13 @@ WHERE project = 'finance' AND downstream_id = 'model.finance.fct_revenue';
 
 -- Read a skill
 SELECT content FROM ROOT WHERE provider = 'dbt' AND key = 'skill/finance/revenue_overview';
+
+-- Which governed metric answers "revenue per month by customer tier"?
+SELECT m.name, m.metric_type, m.description, g.group_by
+FROM DBT_METRIC m
+JOIN DBT_METRIC_GROUP_BY g ON g.project = m.project AND g.metric_name = m.name
+WHERE m.project = 'finance' AND m.name = 'revenue_usd'
+  AND g.group_by IN ('metric_time', 'customer__tier');
 ```
 
 ## Warehouse permissions

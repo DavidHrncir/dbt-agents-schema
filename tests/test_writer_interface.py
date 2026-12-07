@@ -8,7 +8,13 @@ import pytest
 from fakes import FakeWriter, fixture_plan
 
 from dbt_agents_schema.dialects import DIALECTS, LOGICAL_TYPES, get_dialect
-from dbt_agents_schema.plan import PROJECT_TABLES, SHARED_ROOT_KEYS, TABLE_COLUMNS, TABLES
+from dbt_agents_schema.plan import (
+    PROJECT_TABLES,
+    SHARED_ROOT_KEYS,
+    SPEC_VERSION,
+    TABLE_COLUMNS,
+    TABLES,
+)
 from dbt_agents_schema.writers import (
     MissingExtraError,
     RootScope,
@@ -54,7 +60,7 @@ def test_fake_publish_two_projects_and_unpublish() -> None:
     assert fin.rows_written["DBT_MODEL"] > 0
     assert mkt.rows_written["DBT_MODEL"] > 0
     assert writer.read_project_row("finance") is not None
-    assert writer.max_spec_version() == 1
+    assert writer.max_spec_version() == SPEC_VERSION
 
     result = writer.unpublish("marketing")
     assert isinstance(result, UnpublishResult)
@@ -90,8 +96,8 @@ def test_swap_result_totals() -> None:
     result = SwapResult(
         rows_written=dict.fromkeys(TABLES, 2), legacy_rows_removed=dict.fromkeys(TABLES, 1)
     )
-    assert result.total_written == 12
-    assert result.total_legacy_removed == 6
+    assert result.total_written == 2 * len(TABLES)
+    assert result.total_legacy_removed == len(TABLES)
 
 
 # --- ROOT ownership ---------------------------------------------------------------------

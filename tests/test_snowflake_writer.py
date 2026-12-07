@@ -14,7 +14,13 @@ from fakes import fixture_plan
 
 from dbt_agents_schema.config import ResolvedTarget
 from dbt_agents_schema.credentials import Connection
-from dbt_agents_schema.plan import PROJECT_TABLES, TABLE_COLUMNS, TABLES, Plan
+from dbt_agents_schema.plan import (
+    PROJECT_TABLES,
+    SEMANTIC_TABLES,
+    TABLE_COLUMNS,
+    TABLES,
+    Plan,
+)
 from dbt_agents_schema.writers import MissingExtraError, WarehouseError, Writer
 from dbt_agents_schema.writers.snowflake import SnowflakeWriter
 
@@ -131,6 +137,7 @@ def test_ensure_structure_migrates_dbt_labs_tables() -> None:
         "DBT_COLUMN",
         "DBT_DEPENDENCY",
         "SKILL_USE",
+        *SEMANTIC_TABLES,
     }
 
 

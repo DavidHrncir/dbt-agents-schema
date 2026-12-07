@@ -178,6 +178,7 @@ def test_hard_error_rules() -> None:
                 "project_key_invalid",
                 "skill_key_duplicate",
                 "skill_frontmatter_invalid",
+                "semantic_manifest_invalid",
             }
         )
         == HARD_ERROR_RULES

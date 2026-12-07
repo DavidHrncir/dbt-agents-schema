@@ -221,6 +221,338 @@
         "upstream_type": "source"
       }
     ],
+    "DBT_METRIC": [
+      {
+        "agg": "sum",
+        "agg_time_dimension": "spend_date",
+        "description": "Clicks on ads.",
+        "expr": "clicks",
+        "input_metrics": [],
+        "label": "Clicks",
+        "meta": {},
+        "metric_filter": null,
+        "metric_type": "simple",
+        "name": "clicks",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "type_params": {
+          "conversion_type_params": null,
+          "cumulative_type_params": null,
+          "denominator": null,
+          "expr": null,
+          "fill_nulls_with": null,
+          "grain_to_date": null,
+          "input_measures": [
+            {
+              "alias": null,
+              "filter": null,
+              "name": "clicks",
+              "offset_to_grain": null,
+              "offset_window": null
+            }
+          ],
+          "is_private": false,
+          "join_to_timespine": false,
+          "measure": {
+            "alias": null,
+            "filter": null,
+            "name": "clicks",
+            "offset_to_grain": null,
+            "offset_window": null
+          },
+          "metric_aggregation_params": null,
+          "metrics": null,
+          "numerator": null,
+          "window": null
+        },
+        "unique_id": null
+      },
+      {
+        "agg": null,
+        "agg_time_dimension": null,
+        "description": "Spend divided by clicks.",
+        "expr": null,
+        "input_metrics": [
+          "spend",
+          "clicks"
+        ],
+        "label": "Cost per click",
+        "meta": {},
+        "metric_filter": null,
+        "metric_type": "derived",
+        "name": "cost_per_click",
+        "project": "marketing",
+        "semantic_model": null,
+        "type_params": {
+          "conversion_type_params": null,
+          "cumulative_type_params": null,
+          "denominator": null,
+          "expr": "spend / nullif(clicks, 0)",
+          "fill_nulls_with": null,
+          "grain_to_date": null,
+          "input_measures": [],
+          "is_private": false,
+          "join_to_timespine": false,
+          "measure": null,
+          "metric_aggregation_params": null,
+          "metrics": [
+            {
+              "alias": null,
+              "filter": null,
+              "name": "spend",
+              "offset_to_grain": null,
+              "offset_window": null
+            },
+            {
+              "alias": null,
+              "filter": null,
+              "name": "clicks",
+              "offset_to_grain": null,
+              "offset_window": null
+            }
+          ],
+          "numerator": null,
+          "window": null
+        },
+        "unique_id": null
+      },
+      {
+        "agg": "sum",
+        "agg_time_dimension": "spend_date",
+        "description": "Ad spend in US dollars.",
+        "expr": "spend_usd",
+        "input_metrics": [],
+        "label": "Spend",
+        "meta": {},
+        "metric_filter": null,
+        "metric_type": "simple",
+        "name": "spend",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "type_params": {
+          "conversion_type_params": null,
+          "cumulative_type_params": null,
+          "denominator": null,
+          "expr": null,
+          "fill_nulls_with": null,
+          "grain_to_date": null,
+          "input_measures": [
+            {
+              "alias": null,
+              "filter": null,
+              "name": "spend",
+              "offset_to_grain": null,
+              "offset_window": null
+            }
+          ],
+          "is_private": false,
+          "join_to_timespine": false,
+          "measure": {
+            "alias": null,
+            "filter": null,
+            "name": "spend",
+            "offset_to_grain": null,
+            "offset_window": null
+          },
+          "metric_aggregation_params": null,
+          "metrics": null,
+          "numerator": null,
+          "window": null
+        },
+        "unique_id": null
+      }
+    ],
+    "DBT_METRIC_GROUP_BY": [
+      {
+        "description": "Campaign identifier.",
+        "dimension_name": null,
+        "entity_path": [
+          "campaign"
+        ],
+        "group_by": "campaign",
+        "group_by_type": "entity",
+        "metric_name": "clicks",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": null
+      },
+      {
+        "description": "Day of spend.",
+        "dimension_name": "spend_date",
+        "entity_path": [
+          "campaign"
+        ],
+        "group_by": "campaign__spend_date",
+        "group_by_type": "time_dimension",
+        "metric_name": "clicks",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_name": null,
+        "entity_path": [
+          "channel"
+        ],
+        "group_by": "channel",
+        "group_by_type": "entity",
+        "metric_name": "clicks",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": null
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_name": "channel_name",
+        "entity_path": [
+          "channel"
+        ],
+        "group_by": "channel__channel_name",
+        "group_by_type": "dimension",
+        "metric_name": "clicks",
+        "project": "marketing",
+        "semantic_model": "channels",
+        "time_granularity": null
+      },
+      {
+        "description": "Event time for metrics (campaign_performance.spend_date).",
+        "dimension_name": "spend_date",
+        "entity_path": [],
+        "group_by": "metric_time",
+        "group_by_type": "time_dimension",
+        "metric_name": "clicks",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      },
+      {
+        "description": "Campaign identifier.",
+        "dimension_name": null,
+        "entity_path": [
+          "campaign"
+        ],
+        "group_by": "campaign",
+        "group_by_type": "entity",
+        "metric_name": "cost_per_click",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": null
+      },
+      {
+        "description": "Day of spend.",
+        "dimension_name": "spend_date",
+        "entity_path": [
+          "campaign"
+        ],
+        "group_by": "campaign__spend_date",
+        "group_by_type": "time_dimension",
+        "metric_name": "cost_per_click",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_name": null,
+        "entity_path": [
+          "channel"
+        ],
+        "group_by": "channel",
+        "group_by_type": "entity",
+        "metric_name": "cost_per_click",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": null
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_name": "channel_name",
+        "entity_path": [
+          "channel"
+        ],
+        "group_by": "channel__channel_name",
+        "group_by_type": "dimension",
+        "metric_name": "cost_per_click",
+        "project": "marketing",
+        "semantic_model": "channels",
+        "time_granularity": null
+      },
+      {
+        "description": "Event time for metrics (campaign_performance.spend_date).",
+        "dimension_name": "spend_date",
+        "entity_path": [],
+        "group_by": "metric_time",
+        "group_by_type": "time_dimension",
+        "metric_name": "cost_per_click",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      },
+      {
+        "description": "Campaign identifier.",
+        "dimension_name": null,
+        "entity_path": [
+          "campaign"
+        ],
+        "group_by": "campaign",
+        "group_by_type": "entity",
+        "metric_name": "spend",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": null
+      },
+      {
+        "description": "Day of spend.",
+        "dimension_name": "spend_date",
+        "entity_path": [
+          "campaign"
+        ],
+        "group_by": "campaign__spend_date",
+        "group_by_type": "time_dimension",
+        "metric_name": "spend",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_name": null,
+        "entity_path": [
+          "channel"
+        ],
+        "group_by": "channel",
+        "group_by_type": "entity",
+        "metric_name": "spend",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": null
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_name": "channel_name",
+        "entity_path": [
+          "channel"
+        ],
+        "group_by": "channel__channel_name",
+        "group_by_type": "dimension",
+        "metric_name": "spend",
+        "project": "marketing",
+        "semantic_model": "channels",
+        "time_granularity": null
+      },
+      {
+        "description": "Event time for metrics (campaign_performance.spend_date).",
+        "dimension_name": "spend_date",
+        "entity_path": [],
+        "group_by": "metric_time",
+        "group_by_type": "time_dimension",
+        "metric_name": "spend",
+        "project": "marketing",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      }
+    ],
     "DBT_MODEL": [
       {
         "access": "public",
@@ -346,14 +678,135 @@
         "git_branch": "main",
         "git_sha": "0123456789abcdef0123456789abcdef01234567",
         "manifest_generated_at": "2026-11-18T05:21:42.607880+00:00",
+        "metric_count": 3,
         "model_count": 7,
         "owner": "marketing-analytics@example.com",
         "project": "marketing",
         "published_at": "2026-01-02T03:04:05+00:00",
         "publisher_version": "0.1.0",
         "repo_url": "https://github.com/example/analytics",
+        "saved_query_count": 1,
+        "semantic_layer_environment_id": null,
+        "semantic_layer_host": null,
+        "semantic_model_count": 2,
         "skill_count": 2,
-        "spec_version": 1
+        "spec_version": 2
+      }
+    ],
+    "DBT_SAVED_QUERY": [
+      {
+        "description": "Weekly spend per channel.",
+        "exports": [
+          {
+            "config": {
+              "alias": "spend_by_channel",
+              "database": null,
+              "export_as": "table",
+              "schema_name": "marketing_exports"
+            },
+            "name": "spend_by_channel"
+          }
+        ],
+        "group_by": [
+          "TimeDimension('metric_time', 'week')",
+          "Dimension('channel__channel_name')"
+        ],
+        "label": null,
+        "metrics": [
+          "spend",
+          "clicks"
+        ],
+        "name": "spend_by_channel",
+        "order_by": [],
+        "project": "marketing",
+        "query_limit": 100,
+        "unique_id": null,
+        "where_filters": []
+      }
+    ],
+    "DBT_SEMANTIC_DIMENSION": [
+      {
+        "description": "Day of spend.",
+        "dimension_type": "time",
+        "expr": "spend_date",
+        "label": null,
+        "name": "spend_date",
+        "project": "marketing",
+        "qualified_name": "campaign__spend_date",
+        "semantic_model": "campaign_performance",
+        "time_granularity": "day"
+      },
+      {
+        "description": "Normalized channel name.",
+        "dimension_type": "categorical",
+        "expr": "channel",
+        "label": null,
+        "name": "channel_name",
+        "project": "marketing",
+        "qualified_name": "channel__channel_name",
+        "semantic_model": "channels",
+        "time_granularity": null
+      }
+    ],
+    "DBT_SEMANTIC_ENTITY": [
+      {
+        "description": "Campaign identifier.",
+        "entity_type": "primary",
+        "expr": "campaign_id",
+        "label": null,
+        "name": "campaign",
+        "project": "marketing",
+        "semantic_model": "campaign_performance"
+      },
+      {
+        "description": "Normalized channel name.",
+        "entity_type": "foreign",
+        "expr": "channel",
+        "label": null,
+        "name": "channel",
+        "project": "marketing",
+        "semantic_model": "campaign_performance"
+      },
+      {
+        "description": "Normalized channel name.",
+        "entity_type": "primary",
+        "expr": "channel",
+        "label": null,
+        "name": "channel",
+        "project": "marketing",
+        "semantic_model": "channels"
+      }
+    ],
+    "DBT_SEMANTIC_MODEL": [
+      {
+        "agg_time_dimension": "spend_date",
+        "alias": "fct_campaign_performance",
+        "database_name": "memory",
+        "description": "Daily spend and clicks per campaign.",
+        "label": null,
+        "meta": {},
+        "model_id": null,
+        "name": "campaign_performance",
+        "primary_entity": "campaign",
+        "project": "marketing",
+        "relation_name": "\"memory\".\"marketing_marts\".\"fct_campaign_performance\"",
+        "schema_name": "marketing_marts",
+        "unique_id": null
+      },
+      {
+        "agg_time_dimension": null,
+        "alias": "dim_channels",
+        "database_name": "memory",
+        "description": "Marketing channels.",
+        "label": null,
+        "meta": {},
+        "model_id": null,
+        "name": "channels",
+        "primary_entity": "channel",
+        "project": "marketing",
+        "relation_name": "\"memory\".\"marketing_marts\".\"dim_channels\"",
+        "schema_name": "marketing_marts",
+        "unique_id": null
       }
     ],
     "ROOT": [
@@ -368,27 +821,62 @@
         "provider": "dbt"
       },
       {
+        "content": "# DBT_METRIC\n\nOne row per governed dbt metric, keyed by (project, name). Query it through the dbt Semantic Layer (ROOT key `semantic_layer`). metric_type is simple, ratio, derived, cumulative or conversion. Simple metrics carry semantic_model, agg, expr and agg_time_dimension; ratio and derived metrics list their inputs in input_metrics (JSON array). metric_filter is the metric's own where filter. type_params (JSON) holds the full definition. Columns: project, name, unique_id, label, metric_type, description, semantic_model, agg, expr, agg_time_dimension, metric_filter, input_metrics, type_params, meta.\n",
+        "key": "metric",
+        "provider": "dbt"
+      },
+      {
+        "content": "# DBT_METRIC_GROUP_BY\n\nEvery name you can pass in `group_by` (and reference in `where`) for a metric, keyed by (project, metric_name, group_by). group_by_type is time_dimension, dimension or entity. semantic_model and dimension_name say where the value comes from; entity_path (JSON array) is the join path MetricFlow takes. A ratio or derived metric lists only names valid for all its inputs. Columns: project, metric_name, group_by, group_by_type, semantic_model, dimension_name, entity_path, time_granularity, description.\n",
+        "key": "metric_group_by",
+        "provider": "dbt"
+      },
+      {
         "content": "# DBT_MODEL\n\nOne row per published dbt model, keyed by (project, unique_id). Columns: project, unique_id, name, package_name, database_name, schema_name, alias, relation_name (null for ephemeral models), materialization, access, description, file_path, tags (JSON array), meta (JSON object). Query a model through relation_name, or database_name.schema_name.alias.\n",
         "key": "model",
         "provider": "dbt"
       },
       {
-        "content": "# dbt agents schema\n\nThis schema holds metadata about one or more dbt projects, published by dbt-agents-schema. Every row in the DBT_* and SKILL_USE tables carries a `project` column naming the dbt project that owns it; filter on it to look at one project. Tables: ROOT (this catalog of keys and markdown content), DBT_PROJECT (one row per published project), DBT_MODEL, DBT_COLUMN, DBT_DEPENDENCY (model lineage) and SKILL_USE (which schemas and tables each skill uses). Project overviews are under ROOT keys `project/<project>`, skills under `skill/<project>/<path>`. Start with `SELECT * FROM DBT_PROJECT ORDER BY project`.\n",
+        "content": "# dbt agents schema\n\nThis schema holds metadata about one or more dbt projects, published by dbt-agents-schema. Every row in the DBT_* and SKILL_USE tables carries a `project` column naming the dbt project that owns it; filter on it to look at one project. Tables: ROOT (this catalog of keys and markdown content), DBT_PROJECT (one row per published project), DBT_MODEL, DBT_COLUMN, DBT_DEPENDENCY (model lineage) and SKILL_USE (which schemas and tables each skill uses). Projects with a dbt Semantic Layer also publish DBT_SEMANTIC_MODEL, DBT_SEMANTIC_ENTITY, DBT_SEMANTIC_DIMENSION, DBT_METRIC, DBT_METRIC_GROUP_BY and DBT_SAVED_QUERY; read ROOT key `semantic_layer` before answering any metric question. Project overviews are under ROOT keys `project/<project>`, skills under `skill/<project>/<path>`. Start with `SELECT * FROM DBT_PROJECT ORDER BY project`.\n",
         "key": "overview",
         "provider": "dbt"
       },
       {
-        "content": "# DBT_PROJECT\n\nOne row per dbt project published into this schema, keyed by `project`. Columns: project, dbt_project_name, owner, description, environment, repo_url, git_sha, git_branch, dbt_version, manifest_generated_at, publisher_version, spec_version, published_at, model_count, column_count, dependency_count, skill_count.\n",
+        "content": "# DBT_PROJECT\n\nOne row per dbt project published into this schema, keyed by `project`. Columns: project, dbt_project_name, owner, description, environment, repo_url, git_sha, git_branch, dbt_version, manifest_generated_at, publisher_version, spec_version, published_at, model_count, column_count, dependency_count, skill_count, semantic_model_count, metric_count, saved_query_count, semantic_layer_host, semantic_layer_environment_id (the dbt platform host and deployment environment whose Semantic Layer serves this project's metrics; null when not configured).\n",
         "key": "project",
         "provider": "dbt"
       },
       {
-        "content": "# Project `marketing`\n\n- project: marketing\n- dbt project name: marketing\n- owner: marketing-analytics@example.com\n- description: Marketing performance marts\n- environment: prod\n- repository: https://github.com/example/analytics\n- git SHA: 0123456789abcdef0123456789abcdef01234567\n- git branch: main\n- dbt version: 1.12.7\n- published at: 2026-01-02T03:04:05+00:00\n- models: 7\n- columns: 19\n- dependencies: 8\n- skills: 2\n\nRows in DBT_MODEL, DBT_COLUMN, DBT_DEPENDENCY and SKILL_USE carry `project`. To see only this project's models:\n\n```sql\nSELECT name, schema_name, alias, description\nFROM DBT_MODEL\nWHERE project = 'marketing'\nORDER BY name;\n```\n",
+        "content": "# Project `marketing`\n\n- project: marketing\n- dbt project name: marketing\n- owner: marketing-analytics@example.com\n- description: Marketing performance marts\n- environment: prod\n- repository: https://github.com/example/analytics\n- git SHA: 0123456789abcdef0123456789abcdef01234567\n- git branch: main\n- dbt version: 1.12.7\n- published at: 2026-01-02T03:04:05+00:00\n- models: 7\n- columns: 19\n- dependencies: 8\n- skills: 2\n- semantic models: 2\n- metrics: 3\n- saved queries: 1\n\n## Governed metrics\n\nThis project defines 3 metrics in the dbt Semantic Layer, served by the project's dbt platform deployment environment (not configured here). Answer metric questions with the dbt MCP tool `query_metrics` (see ROOT key `semantic_layer`), not with hand-written SQL. Find a metric and its valid group-by names:\n\n```sql\nSELECT m.name, m.label, m.metric_type, m.description, g.group_by, g.group_by_type\nFROM DBT_METRIC m\nJOIN DBT_METRIC_GROUP_BY g\n  ON g.project = m.project AND g.metric_name = m.name\nWHERE m.project = 'marketing'\nORDER BY m.name, g.group_by;\n```\n\nRows in DBT_MODEL, DBT_COLUMN, DBT_DEPENDENCY and SKILL_USE carry `project`. To see only this project's models:\n\n```sql\nSELECT name, schema_name, alias, description\nFROM DBT_MODEL\nWHERE project = 'marketing'\nORDER BY name;\n```\n",
         "key": "project/marketing",
         "provider": "dbt"
       },
       {
-        "content": "# dbt agents schema analyst (duckdb)\n\nUse this skill to answer questions about the dbt projects published into this agents\nschema: which projects exist, what their models and columns mean, how models depend on\neach other (also across projects), and which project skills apply.\n\n**Read-only.** Run `SELECT` statements only. Never `INSERT`, `UPDATE`, `DELETE`,\n`MERGE`, `CREATE`, `ALTER` or `DROP` anything in this schema; publishing is done by CI.\n\nSet the agents schema as current schema first: `SET search_path = '<agents schema>';`.\n\nThe example values (`'finance'`, `'revenue'`, `'model.finance.fct_revenue'`,\n`'model.shared_pkg.dim_calendar'`, `'skill/finance/revenue_overview'`) are placeholders.\nReplace them with values you found in the earlier steps.\n\n## 1. Start at ROOT\n\n`ROOT` holds the description of every table and one overview per project\n(`project/<project>`). Read it first.\n\n```sql\nSELECT key, content\nFROM ROOT\nWHERE provider = 'dbt'\nORDER BY key;\n```\n\n## 2. See which projects are present\n\nMany dbt projects share this schema. `DBT_PROJECT` has one row per project.\n\n```sql\nSELECT project, dbt_project_name, owner, description, environment, repo_url,\n       git_sha, published_at, model_count, column_count\nFROM DBT_PROJECT\nORDER BY project;\n```\n\nRead one project's overview:\n\n```sql\nSELECT content\nFROM ROOT\nWHERE provider = 'dbt' AND key = 'project/' || 'finance';\n```\n\n## 3. Filter to one project\n\nEvery row in every `DBT_*` table carries `project`. Filter on it whenever the question is\nabout one project; leave it out to search across all of them.\n\n```sql\nSELECT name, materialization, access, relation_name, description\nFROM DBT_MODEL\nWHERE project = 'finance'\nORDER BY name;\n```\n\n## 4. Find a model by name or description\n\n```sql\nSELECT project, unique_id, name, relation_name, description\nFROM DBT_MODEL\nWHERE LOWER(name) LIKE '%revenue%'\n   OR LOWER(description) LIKE '%revenue%'\nORDER BY project, name;\n```\n\nUse `relation_name` (the fully qualified table or view) when you query the model's data.\n`tags` and `meta` hold extra context: `tags` and `meta` are `JSON`. Read a key with `json_extract_string(meta, '$.<key>')` and expand an array with `unnest(CAST(tags AS VARCHAR[]))`.\n\n```sql\nSELECT name, tags, json_extract_string(meta, '$.owner') AS meta_owner\nFROM DBT_MODEL\nWHERE project = 'finance'\nORDER BY name;\n```\n\n## 5. Read a model's columns\n\n`DBT_COLUMN.model_id` is the model's `unique_id`. Join on `project` too.\n\n```sql\nSELECT c.column_name, c.data_type, c.description\nFROM DBT_COLUMN AS c\nJOIN DBT_MODEL AS m\n  ON m.project = c.project AND m.unique_id = c.model_id\nWHERE m.project = 'finance' AND m.name = 'fct_revenue'\nORDER BY c.column_name;\n```\n\n## 6. Lineage\n\n`DBT_DEPENDENCY` has one row per edge, `upstream_id` \u2192 `downstream_id`. Upstream ids can\nbe models, sources, seeds or snapshots (`upstream_type`). Walk edges by `unique_id`\nwithout filtering on `project`, so lineage crosses projects; then join back to\n`DBT_MODEL` on `unique_id` to see which project publishes each model. Nodes that are not\npublished models (sources, seeds) have no `DBT_MODEL` row.\n\nEverything upstream of a model:\n\n```sql\nWITH RECURSIVE upstream AS (\n  SELECT d.upstream_id AS unique_id, d.upstream_type AS node_type, 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  WHERE d.downstream_id = 'model.finance.fct_revenue'\n  UNION ALL\n  SELECT d.upstream_id AS unique_id, d.upstream_type AS node_type, u.depth + 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  JOIN upstream AS u ON d.downstream_id = u.unique_id\n  WHERE u.depth < 20\n)\nSELECT DISTINCT u.unique_id, u.node_type, u.depth, m.project, m.name, m.description\nFROM upstream AS u\nLEFT JOIN DBT_MODEL AS m ON m.unique_id = u.unique_id\nORDER BY u.depth, u.unique_id;\n```\n\nEverything downstream of a model, in any project:\n\n```sql\nWITH RECURSIVE downstream AS (\n  SELECT d.downstream_id AS unique_id, 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  WHERE d.upstream_id = 'model.shared_pkg.dim_calendar'\n  UNION ALL\n  SELECT d.downstream_id AS unique_id, w.depth + 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  JOIN downstream AS w ON d.upstream_id = w.unique_id\n  WHERE w.depth < 20\n)\nSELECT DISTINCT w.unique_id, w.depth, m.project, m.name, m.description\nFROM downstream AS w\nJOIN DBT_MODEL AS m ON m.unique_id = w.unique_id\nORDER BY w.depth, m.project, w.unique_id;\n```\n\n## 7. Skills\n\nProjects publish their own skills as `ROOT` rows keyed `skill/<project>/<path>`. List\nthem, then read the ones that match the question:\n\n```sql\nSELECT key\nFROM ROOT\nWHERE provider = 'dbt' AND key LIKE 'skill/%'\nORDER BY key;\n```\n\n```sql\nSELECT content\nFROM ROOT\nWHERE provider = 'dbt' AND key = 'skill/finance/revenue_overview';\n```\n\n`SKILL_USE` records which schemas and tables each skill is about (`use_kind` is `schema`\nor `table`). Use it to find the skills that apply to the objects you are working with:\n\n```sql\nSELECT project, skill_key, use_kind, object_ref\nFROM SKILL_USE\nORDER BY project, skill_key, use_kind, object_ref;\n```\n",
+        "content": "# DBT_SAVED_QUERY\n\nCurated Semantic Layer requests, keyed by (project, name). metrics, group_by (`Dimension('...')` / `TimeDimension('...', '<grain>')` strings), where_filters, order_by and exports are JSON arrays; query_limit is the row limit. Run one through the dbt MCP server with the same metrics, group_by and where.\n",
+        "key": "saved_query",
+        "provider": "dbt"
+      },
+      {
+        "content": "# DBT_SEMANTIC_DIMENSION\n\nOne row per dimension of a semantic model, keyed by (project, semantic_model, name). qualified_name is the name to group by from the model itself (`<primary entity>__<dimension>`). dimension_type is categorical or time; time_granularity is the finest grain of a time dimension. Columns: project, semantic_model, name, qualified_name, dimension_type, expr, time_granularity, label, description.\n",
+        "key": "semantic_dimension",
+        "provider": "dbt"
+      },
+      {
+        "content": "# DBT_SEMANTIC_ENTITY\n\nOne row per entity (join key) of a semantic model, keyed by (project, semantic_model, name). entity_type is primary, unique, natural or foreign; MetricFlow joins a model to another model that holds the same entity as primary, unique or natural. Columns: project, semantic_model, name, entity_type, expr (the column or SQL), label, description.\n",
+        "key": "semantic_entity",
+        "provider": "dbt"
+      },
+      {
+        "content": "# dbt Semantic Layer: how to answer metric questions\n\nDBT_METRIC lists governed metrics. MetricFlow compiles each request to deterministic SQL from these definitions, so a governed number must come from the dbt Semantic Layer, not from SQL you write.\n\n1. Match the question to DBT_METRIC (name, label, description) for the project.\n2. Take valid `group_by` names from DBT_METRIC_GROUP_BY for that metric: `metric_time` (needs a grain: day, week, month, quarter or year, not finer than time_granularity), dimensions such as `plant__plant_name`, time dimensions, and entities. Use the same names inside `where` as `{{ Dimension('<name>') }}`, `{{ TimeDimension('<name>', '<grain>') }}` or `{{ Entity('<name>') }}`.\n3. Check DBT_SAVED_QUERY first: a saved query is a curated request you can run as is.\n4. Execute through the dbt MCP server (tool `query_metrics`, or `get_metrics_compiled_sql` to show the SQL) against the deployment environment in DBT_PROJECT.semantic_layer_environment_id. Pass metrics, group_by, where, order_by and limit; the result is rows, one column per group-by and metric.\n5. Only when no governed metric fits, write SQL against the models in DBT_MODEL, and say the number is not governed.\n\nDBT_METRIC_GROUP_BY is derived by dbt-agents-schema from the semantic manifest. If the Semantic Layer rejects a name, call the MCP tool `get_dimensions` for the authoritative list. Respect metric descriptions: some say to always slice by a dimension (for example a currency).\n",
+        "key": "semantic_layer",
+        "provider": "dbt"
+      },
+      {
+        "content": "# DBT_SEMANTIC_MODEL\n\nOne row per dbt semantic model, keyed by (project, name). Columns: project, name, unique_id, model_id (joins to DBT_MODEL.unique_id), label, description, relation_name (the table MetricFlow reads), database_name, schema_name, alias, primary_entity, agg_time_dimension, meta (JSON object).\n",
+        "key": "semantic_model",
+        "provider": "dbt"
+      },
+      {
+        "content": "# dbt agents schema analyst (duckdb)\n\nUse this skill to answer questions about the dbt projects published into this agents\nschema: which projects exist, what their models and columns mean, how models depend on\neach other (also across projects), which project skills apply, and which governed\nmetrics the dbt Semantic Layer serves.\n\n**Read-only.** Run `SELECT` statements only. Never `INSERT`, `UPDATE`, `DELETE`,\n`MERGE`, `CREATE`, `ALTER` or `DROP` anything in this schema; publishing is done by CI.\n\nSet the agents schema as current schema first: `SET search_path = '<agents schema>';`.\n\nThe example values (`'finance'`, `'revenue'`, `'model.finance.fct_revenue'`,\n`'model.shared_pkg.dim_calendar'`, `'skill/finance/revenue_overview'`, `'revenue_usd'`,\n`'customer__tier'`) are placeholders.\nReplace them with values you found in the earlier steps.\n\n## 1. Start at ROOT\n\n`ROOT` holds the description of every table and one overview per project\n(`project/<project>`). Read it first.\n\n```sql\nSELECT key, content\nFROM ROOT\nWHERE provider = 'dbt'\nORDER BY key;\n```\n\n## 2. See which projects are present\n\nMany dbt projects share this schema. `DBT_PROJECT` has one row per project.\n\n```sql\nSELECT project, dbt_project_name, owner, description, environment, repo_url,\n       git_sha, published_at, model_count, column_count\nFROM DBT_PROJECT\nORDER BY project;\n```\n\nRead one project's overview:\n\n```sql\nSELECT content\nFROM ROOT\nWHERE provider = 'dbt' AND key = 'project/' || 'finance';\n```\n\n## 3. Filter to one project\n\nEvery row in every `DBT_*` table carries `project`. Filter on it whenever the question is\nabout one project; leave it out to search across all of them.\n\n```sql\nSELECT name, materialization, access, relation_name, description\nFROM DBT_MODEL\nWHERE project = 'finance'\nORDER BY name;\n```\n\n## 4. Find a model by name or description\n\n```sql\nSELECT project, unique_id, name, relation_name, description\nFROM DBT_MODEL\nWHERE LOWER(name) LIKE '%revenue%'\n   OR LOWER(description) LIKE '%revenue%'\nORDER BY project, name;\n```\n\nUse `relation_name` (the fully qualified table or view) when you query the model's data.\n`tags` and `meta` hold extra context: `tags` and `meta` are `JSON`. Read a key with `json_extract_string(meta, '$.<key>')` and expand an array with `unnest(CAST(tags AS VARCHAR[]))`.\n\n```sql\nSELECT name, tags, json_extract_string(meta, '$.owner') AS meta_owner\nFROM DBT_MODEL\nWHERE project = 'finance'\nORDER BY name;\n```\n\n## 5. Read a model's columns\n\n`DBT_COLUMN.model_id` is the model's `unique_id`. Join on `project` too.\n\n```sql\nSELECT c.column_name, c.data_type, c.description\nFROM DBT_COLUMN AS c\nJOIN DBT_MODEL AS m\n  ON m.project = c.project AND m.unique_id = c.model_id\nWHERE m.project = 'finance' AND m.name = 'fct_revenue'\nORDER BY c.column_name;\n```\n\n## 6. Lineage\n\n`DBT_DEPENDENCY` has one row per edge, `upstream_id` \u2192 `downstream_id`. Upstream ids can\nbe models, sources, seeds or snapshots (`upstream_type`). Walk edges by `unique_id`\nwithout filtering on `project`, so lineage crosses projects; then join back to\n`DBT_MODEL` on `unique_id` to see which project publishes each model. Nodes that are not\npublished models (sources, seeds) have no `DBT_MODEL` row.\n\nEverything upstream of a model:\n\n```sql\nWITH RECURSIVE upstream AS (\n  SELECT d.upstream_id AS unique_id, d.upstream_type AS node_type, 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  WHERE d.downstream_id = 'model.finance.fct_revenue'\n  UNION ALL\n  SELECT d.upstream_id AS unique_id, d.upstream_type AS node_type, u.depth + 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  JOIN upstream AS u ON d.downstream_id = u.unique_id\n  WHERE u.depth < 20\n)\nSELECT DISTINCT u.unique_id, u.node_type, u.depth, m.project, m.name, m.description\nFROM upstream AS u\nLEFT JOIN DBT_MODEL AS m ON m.unique_id = u.unique_id\nORDER BY u.depth, u.unique_id;\n```\n\nEverything downstream of a model, in any project:\n\n```sql\nWITH RECURSIVE downstream AS (\n  SELECT d.downstream_id AS unique_id, 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  WHERE d.upstream_id = 'model.shared_pkg.dim_calendar'\n  UNION ALL\n  SELECT d.downstream_id AS unique_id, w.depth + 1 AS depth\n  FROM DBT_DEPENDENCY AS d\n  JOIN downstream AS w ON d.upstream_id = w.unique_id\n  WHERE w.depth < 20\n)\nSELECT DISTINCT w.unique_id, w.depth, m.project, m.name, m.description\nFROM downstream AS w\nJOIN DBT_MODEL AS m ON m.unique_id = w.unique_id\nORDER BY w.depth, m.project, w.unique_id;\n```\n\n## 7. Skills\n\nProjects publish their own skills as `ROOT` rows keyed `skill/<project>/<path>`. List\nthem, then read the ones that match the question:\n\n```sql\nSELECT key\nFROM ROOT\nWHERE provider = 'dbt' AND key LIKE 'skill/%'\nORDER BY key;\n```\n\n```sql\nSELECT content\nFROM ROOT\nWHERE provider = 'dbt' AND key = 'skill/finance/revenue_overview';\n```\n\n`SKILL_USE` records which schemas and tables each skill is about (`use_kind` is `schema`\nor `table`). Use it to find the skills that apply to the objects you are working with:\n\n```sql\nSELECT project, skill_key, use_kind, object_ref\nFROM SKILL_USE\nORDER BY project, skill_key, use_kind, object_ref;\n```\n\n## 8. Governed metrics (dbt Semantic Layer)\n\nWhen a question asks for a number (revenue, a rate, a count over time), check for a\ngoverned metric **before** writing SQL. A metric in `DBT_METRIC` is defined once in the\ndbt project and compiled to the same SQL every time by the dbt Semantic Layer, so take\nthe number from there, not from a query you write against the models.\n\nFind candidate metrics (read the description: it may say how the metric must be sliced,\nfor example by currency):\n\n```sql\nSELECT project, name, label, metric_type, description, input_metrics, metric_filter\nFROM DBT_METRIC\nWHERE LOWER(name) LIKE '%revenue%'\n   OR LOWER(label) LIKE '%revenue%'\n   OR LOWER(description) LIKE '%revenue%'\nORDER BY project, name;\n```\n\nList the names you may pass as `group_by` for that metric. `metric_time` is the metric's\nown time axis; give it a grain (day, week, month, quarter or year) no finer than\n`time_granularity`:\n\n```sql\nSELECT group_by, group_by_type, time_granularity, description\nFROM DBT_METRIC_GROUP_BY\nWHERE project = 'finance' AND metric_name = 'revenue_usd'\nORDER BY group_by_type, group_by;\n```\n\nCheck for a curated saved query that already answers the question:\n\n```sql\nSELECT name, label, description, metrics, group_by, where_filters\nFROM DBT_SAVED_QUERY\nWHERE project = 'finance'\nORDER BY name;\n```\n\nFind where the project's Semantic Layer runs:\n\n```sql\nSELECT project, semantic_layer_host, semantic_layer_environment_id, metric_count\nFROM DBT_PROJECT\nWHERE metric_count > 0\nORDER BY project;\n```\n\nThen run the metric with the dbt MCP server tool `query_metrics` (use\n`get_metrics_compiled_sql` with the same arguments to show the SQL). Use only names from\n`DBT_METRIC_GROUP_BY`, in `group_by` and inside `where`:\n\n```json\n{\n  \"metrics\": [\"revenue_usd\"],\n  \"group_by\": [\n    {\"name\": \"metric_time\", \"type\": \"time_dimension\", \"grain\": \"MONTH\"},\n    {\"name\": \"customer__tier\", \"type\": \"dimension\"}\n  ],\n  \"where\": \"{{ TimeDimension('metric_time', 'DAY') }} >= '2026-01-01'\",\n  \"order_by\": [{\"name\": \"metric_time\", \"grain\": \"MONTH\", \"descending\": true}],\n  \"limit\": 12\n}\n```\n\nThe result is rows with one column per group-by and metric (`metric_time__month`,\n`customer__tier`, `revenue_usd`). If the Semantic Layer rejects a name, call the MCP\ntool `get_dimensions` for the authoritative list. If no metric fits the question, answer\nwith SQL against `DBT_MODEL` and say that the number is not a governed metric.\n",
         "key": "skill/dbt-agents-schema-analyst",
         "provider": "dbt"
       },

@@ -45,6 +45,11 @@ def test_body_covers_spec_9(warehouse: str) -> None:
     assert "DBT_COLUMN" in joined
     assert "LIKE 'skill/%'" in joined
     assert "FROM SKILL_USE" in joined
+    # Governed metrics (SPEC 9): discover in the agents schema, run in the Semantic Layer.
+    for table in ("FROM DBT_METRIC", "FROM DBT_METRIC_GROUP_BY", "FROM DBT_SAVED_QUERY"):
+        assert table in joined
+    assert "query_metrics" in body and "get_dimensions" in body
+    assert "semantic_layer_environment_id" in joined
 
 
 def test_each_dialect_has_its_own_body() -> None:

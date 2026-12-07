@@ -24,6 +24,7 @@ from dbt_agents_schema.config import (
     validate_project_key,
 )
 from dbt_agents_schema.plan import SPEC_VERSION, TABLES, Plan, RunMetadata, build_plan
+from dbt_agents_schema.semantic import EMPTY as EMPTY_SEMANTIC
 from dbt_agents_schema.writers import (
     EnsureResult,
     MissingExtraError,
@@ -76,6 +77,7 @@ def publish(
     err: TextIO,
     config_path: Path | None = None,
     manifest_path: Path | None = None,
+    semantic_manifest_path: Path | None = None,
     target_schema: str | None = None,
     target_database: str | None = None,
     force_takeover: bool = False,
@@ -87,7 +89,11 @@ def publish(
 
     # 1-2. Load and check.
     result = check_project(
-        project_dir, config_path=config_path, manifest_path=manifest_path, env=env
+        project_dir,
+        config_path=config_path,
+        manifest_path=manifest_path,
+        semantic_manifest_path=semantic_manifest_path,
+        env=env,
     )
     if result.findings:
         out.write(format_text(result))
@@ -124,7 +130,14 @@ def publish(
         git_sha=git.sha,
         git_branch=git.branch,
     )
-    plan = build_plan(config, manifest, skills, run, root_package=result.root_package)
+    plan = build_plan(
+        config,
+        manifest,
+        skills,
+        run,
+        root_package=result.root_package,
+        semantic=result.semantic or EMPTY_SEMANTIC,
+    )
     where = _describe(target)
     if dry_run:
         out.write(f"dry run: would publish project {plan.project!r} to {where}\n")

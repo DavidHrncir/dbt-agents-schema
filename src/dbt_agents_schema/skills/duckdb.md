@@ -2,7 +2,8 @@
 
 Use this skill to answer questions about the dbt projects published into this agents
 schema: which projects exist, what their models and columns mean, how models depend on
-each other (also across projects), and which project skills apply.
+each other (also across projects), which project skills apply, and which governed
+metrics the dbt Semantic Layer serves.
 
 **Read-only.** Run `SELECT` statements only. Never `INSERT`, `UPDATE`, `DELETE`,
 `MERGE`, `CREATE`, `ALTER` or `DROP` anything in this schema; publishing is done by CI.
@@ -10,7 +11,8 @@ each other (also across projects), and which project skills apply.
 Set the agents schema as current schema first: `SET search_path = '<agents schema>';`.
 
 The example values (`'finance'`, `'revenue'`, `'model.finance.fct_revenue'`,
-`'model.shared_pkg.dim_calendar'`, `'skill/finance/revenue_overview'`) are placeholders.
+`'model.shared_pkg.dim_calendar'`, `'skill/finance/revenue_overview'`, `'revenue_usd'`,
+`'customer__tier'`) are placeholders.
 Replace them with values you found in the earlier steps.
 
 ## 1. Start at ROOT
@@ -161,3 +163,73 @@ SELECT project, skill_key, use_kind, object_ref
 FROM SKILL_USE
 ORDER BY project, skill_key, use_kind, object_ref;
 ```
+
+## 8. Governed metrics (dbt Semantic Layer)
+
+When a question asks for a number (revenue, a rate, a count over time), check for a
+governed metric **before** writing SQL. A metric in `DBT_METRIC` is defined once in the
+dbt project and compiled to the same SQL every time by the dbt Semantic Layer, so take
+the number from there, not from a query you write against the models.
+
+Find candidate metrics (read the description: it may say how the metric must be sliced,
+for example by currency):
+
+```sql
+SELECT project, name, label, metric_type, description, input_metrics, metric_filter
+FROM DBT_METRIC
+WHERE LOWER(name) LIKE '%revenue%'
+   OR LOWER(label) LIKE '%revenue%'
+   OR LOWER(description) LIKE '%revenue%'
+ORDER BY project, name;
+```
+
+List the names you may pass as `group_by` for that metric. `metric_time` is the metric's
+own time axis; give it a grain (day, week, month, quarter or year) no finer than
+`time_granularity`:
+
+```sql
+SELECT group_by, group_by_type, time_granularity, description
+FROM DBT_METRIC_GROUP_BY
+WHERE project = 'finance' AND metric_name = 'revenue_usd'
+ORDER BY group_by_type, group_by;
+```
+
+Check for a curated saved query that already answers the question:
+
+```sql
+SELECT name, label, description, metrics, group_by, where_filters
+FROM DBT_SAVED_QUERY
+WHERE project = 'finance'
+ORDER BY name;
+```
+
+Find where the project's Semantic Layer runs:
+
+```sql
+SELECT project, semantic_layer_host, semantic_layer_environment_id, metric_count
+FROM DBT_PROJECT
+WHERE metric_count > 0
+ORDER BY project;
+```
+
+Then run the metric with the dbt MCP server tool `query_metrics` (use
+`get_metrics_compiled_sql` with the same arguments to show the SQL). Use only names from
+`DBT_METRIC_GROUP_BY`, in `group_by` and inside `where`:
+
+```json
+{
+  "metrics": ["revenue_usd"],
+  "group_by": [
+    {"name": "metric_time", "type": "time_dimension", "grain": "MONTH"},
+    {"name": "customer__tier", "type": "dimension"}
+  ],
+  "where": "{{ TimeDimension('metric_time', 'DAY') }} >= '2026-01-01'",
+  "order_by": [{"name": "metric_time", "grain": "MONTH", "descending": true}],
+  "limit": 12
+}
+```
+
+The result is rows with one column per group-by and metric (`metric_time__month`,
+`customer__tier`, `revenue_usd`). If the Semantic Layer rejects a name, call the MCP
+tool `get_dimensions` for the authoritative list. If no metric fits the question, answer
+with SQL against `DBT_MODEL` and say that the number is not a governed metric.

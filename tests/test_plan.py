@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fakes import fixture_semantic
 
 from dbt_agents_schema import __version__
 from dbt_agents_schema.config import load_config
@@ -51,7 +52,9 @@ def build(name: str, project_dir: str | None = None, run: RunMetadata = RUN) -> 
     root = PROJECTS / (project_dir or name)
     config = load_config(root, manifest_project_name=manifest.project_name)
     skills = load_skills(root, config.skills_dir, config.project)
-    return build_plan(config, manifest, skills, run)
+    return build_plan(
+        config, manifest, skills, run, semantic=fixture_semantic(name, config.project)
+    )
 
 
 def root_keys(plan: Plan) -> list[str]:
@@ -89,6 +92,12 @@ def test_tables_and_columns_match_spec() -> None:
         "DBT_COLUMN",
         "DBT_DEPENDENCY",
         "SKILL_USE",
+        "DBT_SEMANTIC_MODEL",
+        "DBT_SEMANTIC_ENTITY",
+        "DBT_SEMANTIC_DIMENSION",
+        "DBT_METRIC",
+        "DBT_METRIC_GROUP_BY",
+        "DBT_SAVED_QUERY",
     )
     assert TABLE_COLUMNS["DBT_MODEL"] == (
         "project",
@@ -160,7 +169,13 @@ def test_project_row_fields() -> None:
     assert row["dbt_version"] == "1.12.7"
     assert isinstance(row["manifest_generated_at"], datetime)
     assert row["publisher_version"] == "0.1.0"
-    assert row["spec_version"] == SPEC_VERSION == 1
+    assert row["spec_version"] == SPEC_VERSION == 2
+    assert (row["semantic_model_count"], row["metric_count"], row["saved_query_count"]) == (
+        3,
+        5,
+        1,
+    )
+    assert row["semantic_layer_host"] is None and row["semantic_layer_environment_id"] is None
     assert row["published_at"] == RUN.published_at
 
 
@@ -188,7 +203,21 @@ def test_all_root_rows_present() -> None:
     keys = root_keys(plan)
     for shared in SHARED_ROOT_KEYS:
         assert shared in keys
-    assert SHARED_ROOT_KEYS == ("overview", "project", "model", "column", "dependency", "skill_use")
+    assert SHARED_ROOT_KEYS == (
+        "overview",
+        "project",
+        "model",
+        "column",
+        "dependency",
+        "skill_use",
+        "semantic_layer",
+        "semantic_model",
+        "semantic_entity",
+        "semantic_dimension",
+        "metric",
+        "metric_group_by",
+        "saved_query",
+    )
     assert ANALYST_SKILL_KEY in keys
     assert "project/finance" in keys
     assert "skill/finance/payments/reconciliation" in keys

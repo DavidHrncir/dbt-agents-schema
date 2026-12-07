@@ -641,3 +641,24 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - Version 0.3.1 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
   README and the implementation guide; version tests bumped with every assertion kept.
 - CHANGELOG "Unreleased" became 0.3.1.
+
+## dbt Semantic Layer publishing, spec version 2 (2026-12-07)
+
+- Why: agents answering metric questions need to know which numbers are governed and
+  how to request them from the dbt Semantic Layer, without `list_metrics` /
+  `get_dimensions` round trips per question.
+- Added `semantic.py` (reads `semantic_manifest.json`, both YAML formats; derives
+  `DBT_METRIC_GROUP_BY` with MetricFlow's join rules), six project-scoped tables
+  (SPEC 5.8-5.13), five `DBT_PROJECT` columns, ROOT `semantic_layer` plus one doc row per
+  new table, a "Governed metrics" section in each analyst skill, `semantic_layer` config,
+  rules `semantic_manifest_missing`, `semantic_manifest_mismatch`,
+  `missing_metric_description`, hard error `semantic_manifest_invalid`,
+  `--semantic-manifest`, and `fetch-manifest --with-semantic-manifest`.
+- SPEC: sections 3, 5, 5.6, 5.8-5.13, 8, 9 and 11 updated by the repository owner's
+  request; `spec_version` 1 -> 2 (a v1 publisher would leave stale rows in the new tables).
+- Tests: semantic manifest fixtures for finance (newer format) and marketing (older
+  format); `tests/test_semantic.py`; goldens regenerated; the two spec-guard tests now
+  set `SPEC_VERSION + 1` instead of the literal 2 (same scenario, new version).
+- Derived group-bys were checked against the live dbt MCP `get_dimensions` output for 7
+  metrics of a real project (simple, ratio, one- and two-hop joins): exact match.
+- Version left at 0.3.1 for the release commit.

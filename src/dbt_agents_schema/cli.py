@@ -29,6 +29,7 @@ from dbt_agents_schema.gitinfo import detect_git
 from dbt_agents_schema.init import InitError, init_project
 from dbt_agents_schema.parse_profile import write_parse_profile
 from dbt_agents_schema.publish import publish, unpublish
+from dbt_agents_schema.semantic import default_path as semantic_default_path
 from dbt_agents_schema.writers.factory import ensure_writer_available, open_writer
 
 EXIT_OK = 0
@@ -50,6 +51,11 @@ def _common_options() -> argparse.ArgumentParser:
         "--manifest",
         default=None,
         help="dbt manifest (default: <project-dir>/target/manifest.json)",
+    )
+    common.add_argument(
+        "--semantic-manifest",
+        default=None,
+        help="dbt semantic manifest (default: semantic_manifest.json next to the manifest)",
     )
     return common
 
@@ -195,6 +201,14 @@ def build_parser() -> argparse.ArgumentParser:
     fm.add_argument(
         "--out", default=None, help="output file (default: <project-dir>/target/manifest.json)"
     )
+    fm.add_argument(
+        "--with-semantic-manifest",
+        action="store_true",
+        help=(
+            "also download semantic_manifest.json from the same job into the manifest's "
+            "directory, so published metrics match the deployed Semantic Layer"
+        ),
+    )
     return parser
 
 
@@ -235,6 +249,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
         project_dir,
         config_path=Path(args.config) if args.config else None,
         manifest_path=Path(args.manifest) if args.manifest else None,
+        semantic_manifest_path=_semantic_path(args),
         env=args.env,
     )
     if (
@@ -284,6 +299,7 @@ def _cmd_publish(args: argparse.Namespace) -> int:
             project_dir,
             config_path=Path(args.config) if args.config else None,
             manifest_path=Path(args.manifest) if args.manifest else None,
+            semantic_manifest_path=_semantic_path(args),
             env=args.env,
         )
         if (
@@ -306,6 +322,7 @@ def _cmd_publish(args: argparse.Namespace) -> int:
         err=sys.stderr,
         config_path=Path(args.config) if args.config else None,
         manifest_path=Path(args.manifest) if args.manifest else None,
+        semantic_manifest_path=_semantic_path(args),
         target_schema=connection.target_schema,
         target_database=connection.target_database,
         force_takeover=args.force_takeover,
@@ -415,6 +432,21 @@ def _cmd_fetch_manifest(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return exc.exit_code
     print(f"wrote {path}")
+    if args.with_semantic_manifest:
+        semantic_out = semantic_default_path(path)
+        try:
+            fetch.fetch_manifest(
+                account_id=args.account_id,
+                job_id=args.job_id,
+                host=args.host,
+                token=token,
+                out=semantic_out,
+                artifact=fetch.SEMANTIC_MANIFEST,
+            )
+        except fetch.FetchError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return exc.exit_code
+        print(f"wrote {semantic_out}")
     return EXIT_OK
 
 
@@ -457,6 +489,11 @@ def _run_dbt_parse(project_dir: Path) -> int:
         )
         return EXIT_INPUT_ERROR
     return EXIT_OK
+
+
+def _semantic_path(args: argparse.Namespace) -> Path | None:
+    value = getattr(args, "semantic_manifest", None)
+    return Path(value) if value else None
 
 
 def _write(path: Path, text: str) -> None:

@@ -7,9 +7,9 @@
 > tag (such as `@v0.3.1`) and keep your own fork. Provided "as is" under the
 > [MIT License](LICENSE), with no warranty.
 
-Publishes dbt project metadata (models, columns, lineage and markdown skills) into an
-**agents schema** in your warehouse, so AI agents can find and query your data with
-plain SQL.
+Publishes dbt project metadata (models, columns, lineage, markdown skills and dbt Semantic
+Layer metrics) into an **agents schema** in your warehouse, so AI agents can find and
+query your data with plain SQL, and know which numbers to get from the Semantic Layer.
 
 You add it to your existing dbt project. It sets up the config and the CI job, checks
 your project's metadata on every pull request, and publishes it to the agents schema on
@@ -24,6 +24,10 @@ every merge. You choose the warehouse and the schema name.
 - **Checks:** missing descriptions, sample data or row counts written into descriptions,
   skills that reference tables that don't exist, and a manifest parsed against the wrong
   target. Each rule's severity is configurable.
+- **Semantic Layer:** semantic models, metrics, saved queries and the valid group-by names
+  of every metric, read from `semantic_manifest.json`. Agents look a metric up with SQL,
+  then run it through the dbt MCP server (`query_metrics`), so governed numbers stay
+  deterministic.
 - **Many projects, one schema:** each publish replaces only its own project's rows, so
   several dbt projects can share one agents schema.
 

@@ -13,6 +13,7 @@ from dbt_agents_schema.config import (
     ConfigError,
     MeasuredValuesConfig,
     ParseTarget,
+    SemanticLayerConfig,
     load_config,
     normalize_project_name,
     resolve_target,
@@ -82,8 +83,13 @@ def test_defaults_with_no_file(tmp_path: Path) -> None:
         "column_meta_incomplete": "off",
         "skill_without_uses": "warning",
         "skill_unresolved_uses": "error",
+        "semantic_manifest_missing": "warning",
+        "semantic_manifest_mismatch": "error",
+        "missing_metric_description": "warning",
     }
     assert dict(cfg.check.rules) == dict(DEFAULT_RULES)
+    assert cfg.semantic_layer == SemanticLayerConfig()
+    assert cfg.semantic_layer.publish and cfg.semantic_layer.group_by
 
 
 def test_explicit_missing_config_path_means_defaults(tmp_path: Path) -> None:

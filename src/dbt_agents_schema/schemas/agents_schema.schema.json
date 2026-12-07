@@ -45,6 +45,34 @@
       "description": "Directory of markdown skill files, relative to the project. A missing directory means no skills.",
       "default": "agents/skills"
     },
+    "semantic_layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "dbt Semantic Layer definitions, read from semantic_manifest.json next to manifest.json (dbt parse writes both).",
+      "properties": {
+        "publish": {
+          "type": "boolean",
+          "description": "Publish semantic models, metrics and saved queries when semantic_manifest.json is present.",
+          "default": true
+        },
+        "group_by": {
+          "type": "boolean",
+          "description": "Also publish DBT_METRIC_GROUP_BY: the group-by names valid for each metric.",
+          "default": true
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "dbt platform host serving the Semantic Layer and the dbt MCP server, such as cloud.getdbt.com. Published so agents know where to run metrics. Not a secret.",
+          "x-default": "none"
+        },
+        "environment_id": {
+          "type": ["integer", "string"],
+          "description": "dbt platform deployment environment ID whose Semantic Layer serves these metrics (the MCP header x-dbt-prod-environment-id). Not a secret.",
+          "x-default": "none"
+        }
+      }
+    },
     "environments": {
       "type": "object",
       "minProperties": 1,
@@ -159,6 +187,21 @@
               "$ref": "#/$defs/severity",
               "description": "A uses.schemas or uses.tables entry matches no published model and is not in external_schemas.",
               "default": "error"
+            },
+            "semantic_manifest_missing": {
+              "$ref": "#/$defs/severity",
+              "description": "manifest.json has semantic models or metrics but no semantic_manifest.json sits next to it, so no metrics are published.",
+              "default": "warning"
+            },
+            "semantic_manifest_mismatch": {
+              "$ref": "#/$defs/severity",
+              "description": "semantic_manifest.json and manifest.json come from different dbt parse runs: a semantic model reads another table than its dbt model.",
+              "default": "error"
+            },
+            "missing_metric_description": {
+              "$ref": "#/$defs/severity",
+              "description": "A published metric has an empty description.",
+              "default": "warning"
             }
           }
         }

@@ -33,6 +33,16 @@ from dbt_agents_schema.manifest import (
     read_models,
 )
 from dbt_agents_schema.measured import MeasuredValues
+from dbt_agents_schema.semantic import (
+    SemanticContent,
+    SemanticManifest,
+    SemanticManifestError,
+    default_path,
+    load_semantic_manifest,
+    manifest_declares_semantics,
+    read_semantic,
+    relation_mismatches,
+)
 from dbt_agents_schema.skills import Skill, SkillSet, load_skills
 
 FindingSeverity = Literal["error", "warning", "info"]
@@ -44,6 +54,7 @@ HARD_ERROR_RULES = frozenset(
         "project_key_invalid",
         "skill_key_duplicate",
         "skill_frontmatter_invalid",
+        "semantic_manifest_invalid",
     }
 )
 DESCRIPTION_SCOPE_EMPTY = "description_scope_empty"  # the info line of SPEC 3
@@ -82,6 +93,7 @@ class CheckResult:
     skills: SkillSet | None = field(default=None, compare=False)
     manifest_missing: bool = False
     root_package: str | None = None
+    semantic: SemanticContent | None = field(default=None, compare=False)
 
     @property
     def has_errors(self) -> bool:
@@ -104,9 +116,12 @@ def check_project(
     *,
     config_path: Path | None = None,
     manifest_path: Path | None = None,
+    semantic_manifest_path: Path | None = None,
     env: str | None = None,
 ) -> CheckResult:
     """Run every check rule for the dbt project at `project_dir`.
+
+    `semantic_manifest_path` defaults to `semantic_manifest.json` next to the manifest.
 
     `env` turns on the environment-dependent rules (`manifest_target_mismatch`) for that
     environment; an environment that is not defined, or has no `parse_target`, adds none.
@@ -156,6 +171,7 @@ def check_project(
 
     skills: SkillSet | None = None
     root_package: str | None = None
+    semantic: SemanticContent | None = None
     if config is not None:
         key_problem = validate_project_key(config.project)
         if key_problem is not None:
@@ -203,6 +219,14 @@ def check_project(
                     findings.extend(
                         _target_mismatch(config, env, content, manifest, project_dir, root_package)
                     )
+                if config.semantic_layer.publish:
+                    semantic_file = (
+                        semantic_manifest_path
+                        if semantic_manifest_path is not None
+                        else default_path(manifest_file)
+                    )
+                    semantic, semantic_findings = _semantic(semantic_file, manifest, config)
+                    findings.extend(semantic_findings)
 
     return CheckResult(
         findings=_apply_severities(findings, config),
@@ -211,10 +235,68 @@ def check_project(
         skills=skills,
         manifest_missing=manifest is None,
         root_package=root_package,
+        semantic=semantic,
     )
 
 
 # --- rules -------------------------------------------------------------------------
+
+
+def _semantic(
+    path: Path, manifest: Manifest, config: Config
+) -> tuple[SemanticContent | None, list[Finding]]:
+    """Load the semantic manifest (SPEC 5.8) and run the semantic layer rules."""
+    findings: list[Finding] = []
+    loaded: SemanticManifest | None
+    try:
+        loaded = load_semantic_manifest(path)
+    except SemanticManifestError as exc:
+        return None, [Finding("semantic_manifest_invalid", "error", str(exc), file=str(path))]
+    if loaded is None:
+        if manifest_declares_semantics(manifest):
+            findings.append(
+                Finding(
+                    "semantic_manifest_missing",
+                    "warning",
+                    f"the manifest defines semantic models or metrics but {path} does not "
+                    "exist, so no metrics are published; run `dbt parse` (it writes "
+                    "semantic_manifest.json next to manifest.json) or pass "
+                    "--semantic-manifest",
+                    file=str(path),
+                )
+            )
+        return None, findings
+    for name, actual, expected in relation_mismatches(loaded, manifest):
+        findings.append(
+            Finding(
+                "semantic_manifest_mismatch",
+                "error",
+                f"semantic model {name} reads {actual} in {path.name} but its dbt model is "
+                f"{expected} in the manifest: the two files come from different `dbt parse` "
+                "runs. Re-run `dbt parse` so both are written together",
+                file=str(path),
+                node=f"semantic_model.{name}",
+            )
+        )
+    content = read_semantic(
+        loaded,
+        project=config.project,
+        manifest=manifest,
+        group_bys=config.semantic_layer.group_by,
+    )
+    for metric in content.metrics:
+        if not metric.description.strip():
+            findings.append(
+                Finding(
+                    "missing_metric_description",
+                    "warning",
+                    f"metric {metric.name} has no description; agents match questions to "
+                    "metrics by name, label and description, so add one",
+                    file=str(path),
+                    node=metric.unique_id or f"metric.{metric.name}",
+                )
+            )
+    return content, findings
 
 
 def _skill_without_uses(skills: Iterable[Skill], broken: set[str]) -> Iterable[Finding]:

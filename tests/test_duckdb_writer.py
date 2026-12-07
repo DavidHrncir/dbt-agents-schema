@@ -11,7 +11,13 @@ import duckdb
 import pytest
 from fakes import DBT_LABS_TABLES, create_dbt_labs_tables, fixture_plan
 
-from dbt_agents_schema.plan import PROJECT_TABLES, TABLE_COLUMNS, TABLES, Plan
+from dbt_agents_schema.plan import (
+    PROJECT_TABLES,
+    SPEC_VERSION,
+    TABLE_COLUMNS,
+    TABLES,
+    Plan,
+)
 from dbt_agents_schema.writers import WarehouseError, Writer
 from dbt_agents_schema.writers.duckdb import DuckDBWriter
 
@@ -164,7 +170,7 @@ def test_swap_round_trips_values(con: duckdb.DuckDBPyConnection, writer: DuckDBW
     assert project is not None
     expected = plan.rows("DBT_PROJECT")[0]
     assert project["published_at"] == expected["published_at"]
-    assert project["spec_version"] == 1
+    assert project["spec_version"] == SPEC_VERSION
     assert project["repo_url"] == expected["repo_url"]
     assert project["model_count"] == expected["model_count"]
 
@@ -285,7 +291,7 @@ def test_read_project_row_missing(writer: DuckDBWriter) -> None:
 def test_max_spec_version(con: duckdb.DuckDBPyConnection, writer: DuckDBWriter) -> None:
     writer.ensure_structure()
     writer.swap(fixture_plan("finance"))
-    assert writer.max_spec_version() == 1
+    assert writer.max_spec_version() == SPEC_VERSION
     con.execute(f'UPDATE "{SCHEMA}"."DBT_PROJECT" SET spec_version = 2')
     assert writer.max_spec_version() == 2
 
