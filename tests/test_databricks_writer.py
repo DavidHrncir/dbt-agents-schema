@@ -56,7 +56,7 @@ def test_is_a_writer() -> None:
 def test_ensure_structure_creates_schema_and_tables() -> None:
     con = FakeConnection()
     assert make(con).ensure_structure().columns_added == {}
-    assert con.statements[0].sql == f"CREATE SCHEMA IF NOT EXISTS {T}"
+    assert con.statements[1].sql == f"CREATE SCHEMA IF NOT EXISTS {T}"
     creates = [s.sql for s in con.matching(r"^CREATE TABLE IF NOT EXISTS")]
     assert len(creates) == len(TABLES)
     model = next(s for s in creates if "`DBT_MODEL`" in s)
@@ -88,10 +88,45 @@ def test_ensure_structure_is_idempotent() -> None:
     assert not con.matching(r"^(CREATE TABLE|ALTER)")
 
 
+SCHEMATA = r"information_schema\.schemata"
+
+
+def test_missing_schema_is_looked_up_then_created() -> None:
+    con = FakeConnection()
+    make(con).ensure_structure()
+    lookup = con.statements[0]
+    assert lookup.sql.startswith("SELECT 1 FROM `main`.information_schema.schemata ")
+    assert "lower(schema_name) = lower(:schema)" in lookup.sql
+    assert lookup.params == {"schema": "agents"}
+    assert con.statements[1].sql == f"CREATE SCHEMA IF NOT EXISTS {T}"
+
+
+def test_existing_schema_is_not_created() -> None:
+    # CREATE SCHEMA IF NOT EXISTS needs CREATE SCHEMA on the catalog; a principal granted
+    # privileges on an existing agents schema must never send it.
+    con = FakeConnection(results=[(SCHEMATA, [(1,)])], fail_on=r"^CREATE SCHEMA")
+    assert make(con).ensure_structure().columns_added == {}
+    assert not con.matching(r"^CREATE SCHEMA")
+    assert len(con.matching(r"^CREATE TABLE")) == len(TABLES)
+
+
+def test_missing_schema_without_create_rights_explains_the_fix() -> None:
+    con = FakeConnection(
+        fail_on=r"^CREATE SCHEMA",
+        fail_message="PERMISSION_DENIED: User does not have CREATE SCHEMA",
+    )
+    with pytest.raises(WarehouseError) as info:
+        make(con).ensure_structure()
+    message = str(info.value)
+    assert f"{T} does not exist or is not visible to this principal" in message
+    assert "USE CATALOG" in message and "CREATE SCHEMA on the catalog" in message
+    assert not con.matching(r"^CREATE TABLE")
+
+
 def test_odd_identifiers_are_quoted() -> None:
     con = FakeConnection()
     make(con, catalog="my cat", schema="we`ird").ensure_structure()
-    assert con.statements[0].sql == "CREATE SCHEMA IF NOT EXISTS `my cat`.`we``ird`"
+    assert con.statements[1].sql == "CREATE SCHEMA IF NOT EXISTS `my cat`.`we``ird`"
 
 
 # --- swap: one REPLACE WHERE per table -------------------------------------------------------

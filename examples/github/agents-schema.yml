@@ -3,6 +3,8 @@
 # or on a manual run. Add `parse_target` to the prod environment in agents_schema.yml so
 # `dbt parse` sees production database and schema names without a real credential.
 # Set the WAREHOUSE_CREDENTIALS repository secret (only the publish steps receive it).
+# Before the first publish, create the agents schema and give the publishing identity
+# access to it (implementation guide: "Set up a project, step by step").
 # Pin `uses:` to a release tag and set package-version to the same release.
 name: agents-schema
 

@@ -405,9 +405,13 @@ semantic_layer_host, semantic_layer_environment_id (varchar, from `semantic_laye
    `--env`. Any error-severity finding exits 1 without connecting.
 3. **Plan.** Build every row in memory with a pure function. No I/O.
 4. **Connect** with the environment's credentials. Resolve database and schema.
-5. **Ensure structure.** `CREATE SCHEMA IF NOT EXISTS` (BigQuery: only after a dataset
-   lookup finds no dataset, because BigQuery checks project-level
-   `bigquery.datasets.create` for that statement even when the dataset exists). For each table:
+5. **Ensure structure.** Look the schema up (BigQuery: `get_dataset`; Snowflake,
+   Databricks and DuckDB: `information_schema.schemata`) and run
+   `CREATE SCHEMA IF NOT EXISTS` only when it is missing. Warehouses check the
+   schema-creation privilege for that statement even when the schema exists, and a
+   publisher granted access to an existing schema must not need it. When the schema is
+   missing and cannot be created, fail with a message that says to create it and grant
+   the publisher access. For each table:
    `CREATE TABLE IF NOT EXISTS` with all columns; then add any missing columns with
    `ALTER TABLE … ADD COLUMN` (this migrates tables created by the dbt Labs tool). Never
    drop a table or column.

@@ -676,3 +676,17 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - Verified before tagging: both callers sharing `DH_AGENTS` (fivetran_platform_governance
   and sap_supply_chain_control_tower) published from c4c5696; the SAP publish also ran
   with only `roles/bigquery.jobUser` on the project and Data Owner on `DH_AGENTS`.
+
+## Schema lookup on every warehouse; setup docs (unreleased, planned 0.4.1)
+
+- Snowflake, Databricks and DuckDB writers look the agents schema up in
+  `information_schema.schemata` and run `CREATE SCHEMA` only when it is missing, as the
+  BigQuery writer does since #4. A missing schema that cannot be created fails with the
+  grants to apply. 8 new writer tests (877 total). Not run against live Snowflake or
+  Databricks.
+- Implementation guide: new "Set up a project, step by step" (create the schema, one
+  publishing identity with access to that schema only, agent read access, then
+  credentials, `parse_target`, CI, local check and first-publish verification);
+  Warehouse permissions rewritten around creating the schema first, with agent read
+  grants and the shared-schema ownership rule; troubleshooting for the new errors.
+  README quick start, SPEC step 5, init templates and examples updated to match.

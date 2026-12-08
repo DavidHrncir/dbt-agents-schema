@@ -5,11 +5,13 @@ schema to their own dbt project, so AI agents can find and query their data.
 
 ## What it does
 
-`dbt-agents-schema` reads a dbt project's `target/manifest.json` and its markdown skill
-files, then writes them into an **agents schema** in your warehouse: `ROOT`,
-`DBT_PROJECT`, `DBT_MODEL`, `DBT_COLUMN`, `DBT_DEPENDENCY` and `SKILL_USE`. You choose
-the schema's name and the warehouse. Agents query those tables with plain SQL to find
-models, columns, lineage and skills.
+`dbt-agents-schema` reads a dbt project's `target/manifest.json`, its
+`semantic_manifest.json` and its markdown skill files, then writes them into an **agents
+schema** in your warehouse: `ROOT`, `DBT_PROJECT`, `DBT_MODEL`, `DBT_COLUMN`,
+`DBT_DEPENDENCY` and `SKILL_USE`, plus six dbt Semantic Layer tables (see
+[What gets published](#what-gets-published)). You choose the schema's name and the
+warehouse. Agents query those tables with plain SQL to find models, columns, lineage,
+skills and governed metrics.
 
 Every row has a `project` key. Each publish replaces **only its own project's rows**, so
 any number of dbt projects (finance, marketing, ...) can publish into one agents schema.
@@ -30,6 +32,81 @@ On Databricks each table is replaced with one atomic `INSERT INTO ... REPLACE WH
 statement. A failed publish on Snowflake, BigQuery or DuckDB leaves the previous rows in
 place. On Databricks some tables may already hold the new rows; publishing again
 completes the swap.
+
+## Set up a project, step by step
+
+Do these in order. Steps 2 to 5 are done once per agents schema by someone who can
+create schemas and grant access; every later project that shares the schema starts at
+step 6.
+
+1. **Install and initialise.** Install the package and run `init` in the dbt project
+   root (see [Install](#install)). This writes `agents_schema.yml`, an example skill and
+   the CI caller.
+2. **Choose the agents schema.** Pick its name and where it lives: the Snowflake
+   database, BigQuery project or Databricks catalog. Several dbt projects can share one
+   agents schema; each needs its own `project` key. Write the name into
+   `environments.prod.schema` (and `database`, unless the credentials' default is
+   right) in `agents_schema.yml`. Names are matched as follows: Snowflake uppercases
+   rendered names, BigQuery dataset names are case-sensitive, and Unity Catalog stores
+   names in lowercase.
+3. **Create the schema yourself**, with an administrator identity, before the first
+   publish. The publisher never needs the right to create schemas when the schema
+   already exists: it looks the schema up and runs `CREATE SCHEMA` only when it is
+   missing.
+
+   ```sql
+   -- Snowflake
+   CREATE SCHEMA IF NOT EXISTS ANALYTICS.AGENTS;
+   -- Databricks (Unity Catalog)
+   CREATE SCHEMA IF NOT EXISTS main.agents;
+   ```
+
+   ```bash
+   # BigQuery: put the dataset in the location you set in WAREHOUSE_CREDENTIALS
+   bq mk --dataset --location=US my-project:AGENTS
+   ```
+
+   DuckDB needs nothing: the publisher creates the schema in the database file.
+4. **Create the CI publishing identity and grant it access to that schema only**: a
+   Snowflake role and service user, a BigQuery service account, or a Databricks service
+   principal. Use the grants in [Warehouse permissions](#warehouse-permissions). Use one
+   publishing identity for every project that shares the schema: adding columns, which
+   a spec upgrade does, needs ownership of the tables on Snowflake and Databricks.
+5. **Grant agents read access** to the schema (see
+   [Warehouse permissions](#warehouse-permissions)).
+6. **Add the credentials to CI.** Build `WAREHOUSE_CREDENTIALS` for the publishing
+   identity (shapes under [Credentials: `env`](#configuration-reference)) and add it as a
+   repository secret (GitHub) or a protected File variable (GitLab).
+7. **Add a production `parse_target`** to `environments.prod`, so CI parses against
+   your production database and schema names (see
+   [Production parse target](#production-parse-target)).
+8. **Turn on CI** with the caller `init` wrote (see [GitHub setup](#github-setup) or
+   [GitLab setup](#gitlab-setup)). If the project has a dbt Semantic Layer, also set
+   `semantic_layer.host` and `semantic_layer.environment_id` (see
+   [dbt Semantic Layer](#dbt-semantic-layer)).
+9. **Check locally before merging**, the way CI does: parse against the production
+   names with a placeholder profile, then check and dry-run.
+
+   ```bash
+   dbt-agents-schema write-parse-profile --env prod --out /tmp/agents-parse
+   DBT_PROFILES_DIR=/tmp/agents-parse dbt parse --no-partial-parse
+   dbt-agents-schema check --env prod
+   dbt-agents-schema publish --env prod --dry-run   # what would be written; connects to nothing
+   ```
+
+   This overwrites `target/manifest.json`; run `dbt parse` again afterwards for your dev
+   target.
+
+10. **Merge and verify.** The merge publishes. Confirm the project's row:
+
+    ```sql
+    SELECT project, publisher_version, spec_version, published_at, model_count, metric_count
+    FROM <database>.<agents schema>.DBT_PROJECT;
+    ```
+
+**Upgrading.** Every publisher that writes to a shared agents schema must run the same
+spec version. When a release raises `spec_version`, upgrade all of them together: once a
+newer publisher has written the schema, an older one exits 2.
 
 ## Install
 
@@ -340,6 +417,9 @@ official installer at `dbt-fusion-version`, which defaults to the installer's `s
 channel; set an exact version such as `2.0.14` to pin it. Set `dbt-engine: core` to keep
 dbt-core, as in 0.1.
 
+Create the agents schema and the publishing identity first (steps 2 to 5 of
+[Set up a project, step by step](#set-up-a-project-step-by-step)). Then:
+
 1. Add `parse_target` to the environment you publish (see
    [Production parse target](#production-parse-target)). The workflow then writes a
    placeholder profile, and no profile secret is needed.
@@ -436,6 +516,9 @@ works, but it now parses with dbt Fusion; set `dbt-engine: core` to keep dbt-cor
 
 ## GitLab setup
 
+Create the agents schema and the publishing identity first (steps 2 to 5 of
+[Set up a project, step by step](#set-up-a-project-step-by-step)). Then:
+
 1. Add `parse_target` to the environment you publish (see
    [Production parse target](#production-parse-target)), so merge request checks need
    no profile variable.
@@ -501,8 +584,10 @@ dbt-agents-schema unpublish --env dev --yes        # clean up
 ```
 
 The default `dev` schema is `{{ target_schema }}_AGENTS`. Each developer gets their own
-agents schema, and `prod` is never touched. To point an agent at your dev schema, give it
-the `ROOT` table in that schema.
+agents schema, and `prod` is never touched. The first `publish --env dev` creates that
+schema when it does not exist, which needs your profile's identity to be allowed to
+create schemas, as dbt developers usually are. If it is not, have the schema created for
+you first. To point an agent at your dev schema, give it the `ROOT` table in that schema.
 
 ## dbt platform projects
 
@@ -737,52 +822,102 @@ WHERE m.project = 'finance' AND m.name = 'revenue_usd'
 
 ## Warehouse permissions
 
-The publishing identity creates the schema if it does not exist, creates and alters the
-six tables, and deletes and inserts rows. If you create the schema up front, you can drop
-the schema-creation privilege. Grant read access (SELECT) to the agents.
+The publishing identity creates and alters the twelve tables in the agents schema, and
+deletes and inserts rows. It needs no access to your dbt models or sources: publish
+reads only the manifest and the skill files.
+
+**Create the schema yourself, then grant the publisher access to that schema only.** The
+publisher looks the schema up first and runs `CREATE SCHEMA` only when it is missing, so
+with an existing schema it needs no right to create schemas. That keeps a CI credential
+from creating schemas anywhere else. If you would rather let the publisher create the
+schema, add the optional grant shown for each warehouse.
+
+Share one agents schema between projects with **one publishing identity**. The first
+publish creates the tables, and that identity owns them. On Snowflake and Databricks,
+adding columns (which a spec upgrade does) needs ownership of the tables, so a second
+identity can write rows but cannot migrate them.
 
 **Snowflake** (role in `WAREHOUSE_CREDENTIALS` or the profile):
 
 ```sql
+-- As an administrator: the schema, and the publisher's access to it
+CREATE SCHEMA IF NOT EXISTS <db>.AGENTS;
 GRANT USAGE ON WAREHOUSE <wh> TO ROLE <publisher>;
 GRANT USAGE ON DATABASE <db> TO ROLE <publisher>;
-GRANT CREATE SCHEMA ON DATABASE <db> TO ROLE <publisher>;   -- or create AGENTS yourself and:
 GRANT USAGE, CREATE TABLE ON SCHEMA <db>.AGENTS TO ROLE <publisher>;
 GRANT SELECT, INSERT, DELETE ON ALL TABLES IN SCHEMA <db>.AGENTS TO ROLE <publisher>;
 GRANT SELECT, INSERT, DELETE ON FUTURE TABLES IN SCHEMA <db>.AGENTS TO ROLE <publisher>;
+
+-- Optional, only to let the publisher create the schema itself
+GRANT CREATE SCHEMA ON DATABASE <db> TO ROLE <publisher>;
 ```
 
-`ALTER TABLE ... ADD COLUMN` requires ownership of the table. When migrating tables the
-dbt Labs tool created, publish once with the role that owns them, or transfer ownership
+`ALTER TABLE ... ADD COLUMN` requires ownership of the table. Tables the publisher
+creates are owned by its role. When migrating tables another role created (for example
+the dbt Labs tool), publish once with the role that owns them, or transfer ownership
 first.
 
 **BigQuery** (service account or ADC identity):
 
-- `roles/bigquery.jobUser` on the project that runs the queries.
-- `roles/bigquery.dataEditor` on the agents dataset (create, alter, insert, delete, and
-  the short-lived staging tables used for large tables).
-- `bigquery.datasets.create` on the project only if the dataset does not exist yet. The
-  publisher looks the dataset up first and skips `CREATE SCHEMA` when it exists, so a
-  service account with only the two roles above publishes to an existing dataset. To
-  keep CI from creating datasets, create the agents dataset yourself and grant no
-  project-level data roles (`roles/bigquery.user` includes `bigquery.datasets.create`).
-
-**Databricks** (Unity Catalog; principal that owns the token):
-
-```sql
-GRANT USE CATALOG ON CATALOG <catalog> TO `<publisher>`;
-GRANT CREATE SCHEMA ON CATALOG <catalog> TO `<publisher>`;  -- or create the schema and:
-GRANT USE SCHEMA, CREATE TABLE ON SCHEMA <catalog>.agents TO `<publisher>`;
-GRANT SELECT, MODIFY ON SCHEMA <catalog>.agents TO `<publisher>`;
+```bash
+# As an administrator: the dataset, then two grants
+bq mk --dataset --location=US <project>:AGENTS
+gcloud projects add-iam-policy-binding <project> \
+  --member serviceAccount:<publisher>@<project>.iam.gserviceaccount.com \
+  --role roles/bigquery.jobUser
 ```
 
-Unity Catalog is required (the grants and `REPLACE WHERE` assume it). The SQL warehouse
-also needs `CAN USE`. Publish stages rows in tables named `_DBT_AGENTS_SCHEMA_STAGE_*` in
-the agents schema and drops them afterwards, also on failure. If the process is killed
-mid-publish, drop any leftover `_DBT_AGENTS_SCHEMA_STAGE_*` tables by hand. Adding
-columns to migrated tables requires ownership (or `MANAGE`) of those tables.
+Then give the service account **BigQuery Data Editor** (or Data Owner) on the `AGENTS`
+dataset only, in the console (dataset > Sharing > Permissions) or with
+`bq update --source` on the dataset's access list. Data Editor covers creating, altering
+and dropping tables in the dataset, including the short-lived staging tables used for
+large tables.
 
-**DuckDB:** write access to the database file.
+- `roles/bigquery.jobUser` on the project runs the queries and load jobs; it grants no
+  data access.
+- Grant no project-level data roles. `roles/bigquery.user` and `roles/bigquery.admin`
+  include `bigquery.datasets.create` and access to every dataset in the project.
+- Optional, only to let the publisher create the dataset itself:
+  `bigquery.datasets.create` on the project.
+
+**Databricks** (Unity Catalog; the principal that owns the token):
+
+```sql
+-- As an administrator: the schema, and the publisher's access to it
+CREATE SCHEMA IF NOT EXISTS <catalog>.agents;
+GRANT USE CATALOG ON CATALOG <catalog> TO `<publisher>`;
+GRANT USE SCHEMA, CREATE TABLE ON SCHEMA <catalog>.agents TO `<publisher>`;
+GRANT SELECT, MODIFY ON SCHEMA <catalog>.agents TO `<publisher>`;
+
+-- Optional, only to let the publisher create the schema itself
+GRANT CREATE SCHEMA ON CATALOG <catalog> TO `<publisher>`;
+```
+
+Unity Catalog is required (the grants, `information_schema` and `REPLACE WHERE` assume
+it). The SQL warehouse also needs `CAN USE`. Publish stages rows in tables named
+`_DBT_AGENTS_SCHEMA_STAGE_*` in the agents schema and drops them afterwards, also on
+failure. If the process is killed mid-publish, drop any leftover
+`_DBT_AGENTS_SCHEMA_STAGE_*` tables by hand. Adding columns to migrated tables requires
+ownership (or `MANAGE`) of those tables.
+
+**DuckDB:** write access to the database file. The publisher creates the schema.
+
+**Read access for agents.** Agents only read the agents schema:
+
+```sql
+-- Snowflake
+GRANT USAGE ON DATABASE <db> TO ROLE <agent>;
+GRANT USAGE ON SCHEMA <db>.AGENTS TO ROLE <agent>;
+GRANT SELECT ON ALL TABLES IN SCHEMA <db>.AGENTS TO ROLE <agent>;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA <db>.AGENTS TO ROLE <agent>;
+-- Databricks
+GRANT USE CATALOG ON CATALOG <catalog> TO `<agent>`;
+GRANT USE SCHEMA, SELECT ON SCHEMA <catalog>.agents TO `<agent>`;
+```
+
+On BigQuery, give the agent's identity **BigQuery Data Viewer** on the dataset, plus
+`roles/bigquery.jobUser` on the project it runs queries in. To answer questions from the
+data itself, agents also need read access to the models listed in `DBT_MODEL`.
 
 ## Troubleshooting
 
@@ -826,7 +961,8 @@ Run `dbt-agents-schema check --format json` for machine-readable output.
   out in full.
 - Missing extra: install `dbt-agents-schema[<warehouse>]`.
 - The schema holds `DBT_PROJECT` rows with a newer `spec_version` than this tool.
-  Upgrade dbt-agents-schema.
+  Another project sharing the schema has upgraded. Upgrade dbt-agents-schema here too
+  (in CI, the `uses:` ref and `package-version` or `package-spec`).
 - `fetch-manifest`: `DBT_CLOUD_API_TOKEN` missing or rejected (401/403), or the job or
   run was not found (404).
 
@@ -835,10 +971,19 @@ Run `dbt-agents-schema check --format json` for machine-readable output.
 The warehouse rejected a statement or the connection failed. On Snowflake, BigQuery and
 DuckDB no project rows were changed, though a new schema, table or column may already
 have been created. On Databricks, tables replaced before the failure hold the new rows;
-publish again once the cause is fixed. Check
-the permissions above, the network, and that the warehouse is running. For
-`fetch-manifest`, the dbt platform API returned an unexpected status, a network error,
-or a response that is not a manifest.
+publish again once the cause is fixed. Check the
+[permissions](#warehouse-permissions), the network, and that the warehouse is running.
+
+- **"schema ... does not exist or is not visible ... and could not be created"** (BigQuery:
+  "dataset ... does not exist and could not be created"): the agents schema is missing,
+  or the publishing identity has no privilege on it, so the lookup cannot see it. Create
+  the schema and apply the grants in [Warehouse permissions](#warehouse-permissions).
+  Also check the name and database in `agents_schema.yml`, including case.
+- **Permission denied on `ALTER TABLE`** (Snowflake, Databricks): another identity owns
+  the tables. Publish with the owning identity, or transfer ownership (see
+  [Warehouse permissions](#warehouse-permissions)).
+- **`fetch-manifest`**: the dbt platform API returned an unexpected status, a network error,
+  or a response that is not a manifest.
 
 ### Exit 4 — ownership conflict
 

@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
+## Unreleased (planned 0.4.1)
+
+Spec version 2 (unchanged).
+
+### Fixed
+
+- **Snowflake, Databricks and DuckDB publishes no longer need the right to create
+  schemas when the agents schema already exists**, as for BigQuery in 0.4.0. Each writer
+  looks the schema up in `information_schema.schemata` and runs `CREATE SCHEMA` only
+  when it is missing: Snowflake matches the name exactly, as it is quoted; Databricks and
+  DuckDB match it case-insensitively. A missing schema that cannot be created fails with
+  a message naming the grants to apply.
+
+### Changed
+
+- **Docs: set up the schema and grants first.** The implementation guide has a new
+  "Set up a project, step by step" section: choose and create the agents schema, create
+  one publishing identity and grant it access to that schema only, grant agents read
+  access, then add credentials, `parse_target` and CI.
+  - **Warehouse permissions** now leads with "create the schema yourself" for every
+    warehouse. The optional schema-creation grant is listed separately. It adds
+    read-access grants for agents, and explains why projects sharing a schema should
+    use one publishing identity.
+  - **README quick start** has a step for the schema and the publishing identity.
+  - **Troubleshooting** covers the missing-schema and `ALTER TABLE` ownership errors.
+- The files `init` writes point at the setup steps.
+
 ## 0.4.0 — 2026-12-08
 
 Spec version **2**: six new tables and five new `DBT_PROJECT` columns for the dbt

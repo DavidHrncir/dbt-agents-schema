@@ -9,6 +9,9 @@
   Snowflake does not allow `PARSE_JSON` inside a `VALUES` clause. JSON values are bound
   as JSON text; timestamps as ISO-8601 text through `TO_TIMESTAMP_TZ`.
 - The swap runs between `BEGIN` and `COMMIT`; any failure issues `ROLLBACK`.
+- `CREATE SCHEMA` runs only when `INFORMATION_SCHEMA.SCHEMATA` does not list the agents
+  schema, so a role granted privileges on an existing schema needs no `CREATE SCHEMA`
+  privilege on the database.
 - Primary keys are declared on new tables (informational, not enforced by Snowflake);
   the writer guarantees uniqueness (SPEC 5). Migrated tables are left as they are.
 """
@@ -119,9 +122,7 @@ class SnowflakeWriter:
 
     def ensure_structure(self) -> EnsureResult:
         def run() -> EnsureResult:
-            self._exec(
-                f"CREATE SCHEMA IF NOT EXISTS {DIALECT.qualified(self._database, self._schema)}"
-            )
+            self._ensure_schema()
             added: dict[str, tuple[str, ...]] = {}
             for table in TABLES:
                 existing = self._existing_columns(table)
@@ -226,6 +227,31 @@ class SnowflakeWriter:
         except self._error_types as exc:
             where = DIALECT.qualified(self._database, self._schema)
             raise WarehouseError(f"Snowflake: could not {action} in {where}: {exc}") from None
+
+    def _ensure_schema(self) -> None:
+        """Create the agents schema only when it is missing.
+
+        `INFORMATION_SCHEMA.SCHEMATA` lists the schemas the role has any privilege on, so
+        a role granted privileges on an existing agents schema finds it and never sends
+        `CREATE SCHEMA`, which needs `CREATE SCHEMA` on the database. Quoted schema names
+        are stored exactly as given, so the match is exact.
+        """
+        where = DIALECT.qualified(self._database, self._schema)
+        schemata = DIALECT.qualified(self._database, "INFORMATION_SCHEMA", "SCHEMATA")
+        found = self._fetchone(
+            f'SELECT 1 FROM {schemata} WHERE "SCHEMA_NAME" = ? LIMIT 1', [self._schema]
+        )
+        if found:
+            return
+        try:
+            self._exec(f"CREATE SCHEMA IF NOT EXISTS {where}")
+        except self._error_types as exc:
+            raise WarehouseError(
+                f"Snowflake: schema {where} does not exist or is not visible to this role, "
+                f"and could not be created: {exc}. Create the schema and grant the "
+                "publisher's role USAGE, CREATE TABLE and ownership or write privileges on "
+                "it, or grant CREATE SCHEMA on the database."
+            ) from None
 
     def _exec(self, sql: str, params: Sequence[Any] | None = None) -> Any:
         cur = self._con.cursor()
