@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
+## Unreleased
+
+### Changed
+
+- **`init` config template shows the `semantic_layer` block.** The generated
+  `agents_schema.yml` now has a commented-out `semantic_layer` block with `host` and
+  `environment_id`. These settings tell agents where to run metrics through the dbt MCP
+  server. Defaults are unchanged.
+
 ## 0.4.1 — 2026-12-08
 
 Spec version 2 (unchanged).

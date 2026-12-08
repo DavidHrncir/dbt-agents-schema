@@ -16,6 +16,12 @@ environments:
   dev:
     credentials: dbt_profile   # your dbt profile, for publishing from a laptop
     schema: "{{ target_schema }}_AGENTS"
+# Semantic Layer definitions publish whenever semantic_manifest.json sits next to the
+# manifest (dbt parse writes both). Set host and environment_id so agents know where to
+# run metrics through the dbt MCP server (guide: "dbt Semantic Layer"). Not secrets.
+# semantic_layer:
+#   host: cloud.getdbt.com     # dbt platform access URL host
+#   environment_id: 123456     # deployment environment that serves the Semantic Layer
 check:
   description_scope: public    # public | all: which models the description rules cover
   external_schemas: []         # schemas skills may reference that dbt does not build
