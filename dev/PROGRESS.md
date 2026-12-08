@@ -699,3 +699,12 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - Version 0.4.1 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
   README and the implementation guide; version tests bumped with every assertion kept.
 - CHANGELOG "Unreleased (planned 0.4.1)" became 0.4.1.
+
+## Release 0.4.2 (2026-12-08)
+
+- `init` config template shows a commented-out `semantic_layer` block (`host`,
+  `environment_id`) pointing to the guide's "dbt Semantic Layer" section (079a73c).
+  Spec version 2 (unchanged).
+- Version 0.4.2 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
+  README and the implementation guide; version tests bumped with every assertion kept.
+- CHANGELOG "Unreleased" became 0.4.2.
