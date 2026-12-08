@@ -662,3 +662,17 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
 - Derived group-bys were checked against the live dbt MCP `get_dimensions` output for 7
   metrics of a real project (simple, ratio, one- and two-hop joins): exact match.
 - Version left at 0.3.1 for the release commit.
+
+## Release 0.4.0 (2026-12-08)
+
+- Spec version 2: dbt Semantic Layer publishing (six new tables, five new `DBT_PROJECT`
+  columns, `semantic_layer` config, three check rules, `--semantic-manifest`,
+  `fetch-manifest --with-semantic-manifest`), and the BigQuery fix that skips
+  `CREATE SCHEMA` for an existing dataset (#4), so publishing needs no project-level
+  `bigquery.datasets.create`.
+- Version 0.4.0 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
+  README and the implementation guide; version tests bumped with every assertion kept.
+- CHANGELOG "Unreleased (planned 0.4.0)" became 0.4.0.
+- Verified before tagging: both callers sharing `DH_AGENTS` (fivetran_platform_governance
+  and sap_supply_chain_control_tower) published from c4c5696; the SAP publish also ran
+  with only `roles/bigquery.jobUser` on the project and Data Owner on `DH_AGENTS`.

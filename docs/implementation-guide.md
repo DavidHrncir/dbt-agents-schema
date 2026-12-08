@@ -1,6 +1,6 @@
 # dbt-agents-schema implementation guide
 
-This guide covers dbt-agents-schema 0.3.1 (spec v1) and the unreleased Semantic Layer support (spec v2). It is for teams adding an agents
+This guide covers dbt-agents-schema 0.4.0 (spec v2, which adds the dbt Semantic Layer tables). It is for teams adding an agents
 schema to their own dbt project, so AI agents can find and query their data.
 
 ## What it does
@@ -38,7 +38,7 @@ It is one package for every warehouse. The name in brackets adds the driver for 
 warehouse you publish to:
 
 ```bash
-pip install "dbt-agents-schema[snowflake] @ git+https://github.com/DavidHrncir/dbt-agents-schema@v0.3.1"
+pip install "dbt-agents-schema[snowflake] @ git+https://github.com/DavidHrncir/dbt-agents-schema@v0.4.0"
 # or [bigquery] or [databricks]; for more than one: [snowflake,bigquery]
 dbt-agents-schema --version
 ```
@@ -46,7 +46,7 @@ dbt-agents-schema --version
 You install it locally to set up your dbt project and to check and publish to your own
 development schema. CI installs it by itself; nothing on the runner needs setting up.
 
-If you mirror the package into your own index, `pip install "dbt-agents-schema[snowflake]==0.3.1"`
+If you mirror the package into your own index, `pip install "dbt-agents-schema[snowflake]==0.4.0"`
 works the same way.
 
 If the driver for your warehouse is missing, the CLI exits 2 and prints the `pip install`
@@ -364,12 +364,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   agents-schema:
-    uses: DavidHrncir/dbt-agents-schema/.github/workflows/dbt-agents-schema.yml@v0.3.1
+    uses: DavidHrncir/dbt-agents-schema/.github/workflows/dbt-agents-schema.yml@v0.4.0
     with:
       mode: ${{ github.event_name == 'pull_request' && 'check' || 'publish' }}
       environment: prod
       warehouse: snowflake
-      package-version: "0.3.1"
+      package-version: "0.4.0"
     secrets:
       WAREHOUSE_CREDENTIALS: ${{ secrets.WAREHOUSE_CREDENTIALS }}
 ```
@@ -449,15 +449,15 @@ works, but it now parses with dbt Fusion; set `dbt-engine: core` to keep dbt-cor
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/DavidHrncir/dbt-agents-schema/v0.3.1/templates/gitlab/dbt-agents-schema.yml
+  - remote: https://raw.githubusercontent.com/DavidHrncir/dbt-agents-schema/v0.4.0/templates/gitlab/dbt-agents-schema.yml
     inputs:
-      package_version: "0.3.1"
+      package_version: "0.4.0"
       warehouse: snowflake
       environment: prod
       # dbt_engine: core
 ```
 
-You can also use `include: project:` with `ref: v0.3.1` and
+You can also use `include: project:` with `ref: v0.4.0` and
 `file: templates/gitlab/dbt-agents-schema.yml`, or copy the template into your repository
 and use `include: local:`. The template does not use the GitLab CI/CD Catalog.
 
@@ -480,7 +480,7 @@ one publish runs at a time.
 ```yaml
 repos:
   - repo: https://github.com/DavidHrncir/dbt-agents-schema
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: dbt-agents-schema-check
         additional_dependencies: ["dbt-core>=1.8,<2", "dbt-snowflake"]

@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/). The agents schema contract has its own
 integer `spec_version` (dev/SPEC.md section 11).
 
-## Unreleased (planned 0.4.0)
+## 0.4.0 — 2026-12-08
 
 Spec version **2**: six new tables and five new `DBT_PROJECT` columns for the dbt
 Semantic Layer. Upgrade every publisher that writes to a shared agents schema: a 0.3.x
