@@ -56,6 +56,9 @@ class FakeClient:
     fail_times: int | None = None
     fail_message: str = "scripted failure"
     not_found_on: str | None = None
+    dataset_exists: bool = False
+    get_dataset_error: str | None = None
+    datasets_looked_up: list[str] = field(default_factory=list)
     queries: list[Query] = field(default_factory=list)
     loads: list[Load] = field(default_factory=list)
     events: list[str] = field(default_factory=list)
@@ -76,6 +79,15 @@ class FakeClient:
             if re.search(pattern, sql):
                 return FakeJob(rows(params) if callable(rows) else list(rows))
         return FakeJob([])
+
+    def get_dataset(self, dataset_ref: str) -> object:
+        self.datasets_looked_up.append(dataset_ref)
+        self.events.append("GET_DATASET")
+        if self.get_dataset_error:
+            raise FakeAPIError(self.get_dataset_error)
+        if not self.dataset_exists:
+            raise FakeNotFound(f"Not found: Dataset {dataset_ref}")
+        return object()
 
     def load_table_from_json(
         self,
@@ -161,6 +173,46 @@ def test_ensure_structure_is_idempotent() -> None:
     client = FakeClient(results=[(INFO, all_columns)])
     assert make(client).ensure_structure().columns_added == {}
     assert not [q for q in client.queries if q.sql.startswith(("CREATE TABLE", "ALTER"))]
+
+
+def test_existing_dataset_is_not_created() -> None:
+    # BigQuery checks project-level bigquery.datasets.create for CREATE SCHEMA IF NOT
+    # EXISTS even when the dataset exists, so a publisher with only a dataset-level role
+    # must never send it for an existing dataset.
+    client = FakeClient(dataset_exists=True, fail_on=r"^CREATE SCHEMA")
+    assert make(client).ensure_structure().columns_added == {}
+    assert client.datasets_looked_up == ["my-proj.AGENTS"]
+    assert not any(q.sql.startswith("CREATE SCHEMA") for q in client.queries)
+    creates = [q.sql for q in client.queries if q.sql.startswith("CREATE TABLE")]
+    assert len(creates) == len(TABLES)
+
+
+def test_missing_dataset_is_looked_up_then_created() -> None:
+    client = FakeClient()
+    make(client).ensure_structure()
+    assert client.events[:2] == ["GET_DATASET", "CREATE"]
+    assert client.queries[0].sql == "CREATE SCHEMA IF NOT EXISTS `my-proj`.`AGENTS`"
+
+
+def test_missing_dataset_without_create_rights_explains_the_fix() -> None:
+    client = FakeClient(
+        fail_on=r"^CREATE SCHEMA",
+        fail_message="403 User does not have bigquery.datasets.create permission",
+    )
+    with pytest.raises(WarehouseError) as err:
+        make(client).ensure_structure()
+    message = str(err.value)
+    assert "`my-proj`.`AGENTS` does not exist" in message
+    assert "bigquery.datasets.create" in message
+    assert "Create the dataset and grant the publisher" in message
+    assert not any(q.sql.startswith("CREATE TABLE") for q in client.queries)
+
+
+def test_dataset_lookup_error_is_a_warehouse_error() -> None:
+    client = FakeClient(get_dataset_error="403 Access Denied: bigquery.datasets.get")
+    with pytest.raises(WarehouseError, match=r"bigquery\.datasets\.get"):
+        make(client).ensure_structure()
+    assert client.queries == []
 
 
 def test_odd_identifiers_are_quoted() -> None:

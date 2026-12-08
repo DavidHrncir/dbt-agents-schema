@@ -761,7 +761,11 @@ first.
 - `roles/bigquery.jobUser` on the project that runs the queries.
 - `roles/bigquery.dataEditor` on the agents dataset (create, alter, insert, delete, and
   the short-lived staging tables used for large tables).
-- `bigquery.datasets.create` on the project only if the dataset does not exist yet.
+- `bigquery.datasets.create` on the project only if the dataset does not exist yet. The
+  publisher looks the dataset up first and skips `CREATE SCHEMA` when it exists, so a
+  service account with only the two roles above publishes to an existing dataset. To
+  keep CI from creating datasets, create the agents dataset yourself and grant no
+  project-level data roles (`roles/bigquery.user` includes `bigquery.datasets.create`).
 
 **Databricks** (Unity Catalog; principal that owns the token):
 
