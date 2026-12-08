@@ -6,7 +6,7 @@
 # the template header). Pin the URL to a release tag and set package_version to it.
 # Before the first publish, create the agents schema and give the publishing identity
 # access to it (implementation guide: "Set up a project, step by step").
-# Alternatives: `include: project: <group>/dbt-agents-schema` with `ref: v0.4.0` and
+# Alternatives: `include: project: <group>/dbt-agents-schema` with `ref: v0.4.1` and
 # `file: templates/gitlab/dbt-agents-schema.yml`, or a local copy with `include: local:`.
 
 workflow:
@@ -15,9 +15,9 @@ workflow:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 include:
-  - remote: https://raw.githubusercontent.com/DavidHrncir/dbt-agents-schema/v0.4.0/templates/gitlab/dbt-agents-schema.yml
+  - remote: https://raw.githubusercontent.com/DavidHrncir/dbt-agents-schema/v0.4.1/templates/gitlab/dbt-agents-schema.yml
     inputs:
-      package_version: "0.4.0"
+      package_version: "0.4.1"
       warehouse: snowflake
       environment: prod
       # dbt_engine: core            # dbt-core instead of dbt Fusion; installs dbt-snowflake

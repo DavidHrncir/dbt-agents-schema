@@ -690,3 +690,12 @@ Blocked tasks and spec proposals use these headings so they are easy to find:
   Warehouse permissions rewritten around creating the schema first, with agent read
   grants and the shared-schema ownership rule; troubleshooting for the new errors.
   README quick start, SPEC step 5, init templates and examples updated to match.
+
+## Release 0.4.1 (2026-12-08)
+
+- Snowflake, Databricks and DuckDB writers create the agents schema only when it is
+  missing (#5), as BigQuery since 0.4.0; setup-first implementation guide and README.
+  Spec version 2 (unchanged).
+- Version 0.4.1 in `pyproject.toml`, `__init__.py`, `uv.lock`, the example callers, the
+  README and the implementation guide; version tests bumped with every assertion kept.
+- CHANGELOG "Unreleased (planned 0.4.1)" became 0.4.1.
