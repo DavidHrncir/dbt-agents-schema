@@ -11,7 +11,8 @@ skills_dir: agents/skills
 environments:
   prod:
     credentials: env           # WAREHOUSE_CREDENTIALS (set as a CI secret or variable)
-    schema: AGENTS
+    schema: AGENTS             # create it first and grant the publisher access (guide:
+                               # "Set up a project, step by step")
   dev:
     credentials: dbt_profile   # your dbt profile, for publishing from a laptop
     schema: "{{ target_schema }}_AGENTS"

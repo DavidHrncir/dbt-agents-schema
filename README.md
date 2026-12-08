@@ -56,20 +56,32 @@ dbt-agents-schema publish --env dev --dry-run   # shows what would be written; c
 dbt-agents-schema publish --env dev
 ```
 
-**4. Turn on CI.** In `agents_schema.yml`, pick the `prod` schema name (default `AGENTS`), add
-a `parse_target` (your production database and schema), add a `WAREHOUSE_CREDENTIALS`
-secret to the repository, and commit. Pull requests then run the checks, and merges to
-`main` publish. CI installs the package by itself.
+**4. Create the agents schema and a publishing identity.** Pick the `prod` schema name in
+`agents_schema.yml` (default `AGENTS`) and create that schema yourself. Then give a CI
+identity (Snowflake role, BigQuery service account or Databricks service principal)
+access to that schema only. The publisher never needs the right to create schemas when
+the schema exists. See
+[Warehouse permissions](docs/implementation-guide.md#warehouse-permissions) for the
+exact grants.
+
+**5. Turn on CI.** Add a `parse_target` (your production database and schema) to the
+`prod` environment, add the identity's `WAREHOUSE_CREDENTIALS` as a repository secret,
+and commit. Pull requests then run the checks, and merges to `main` publish. CI installs
+the package by itself.
+
+The [step-by-step setup](docs/implementation-guide.md#set-up-a-project-step-by-step) in
+the implementation guide covers each of these in order.
 
 ## Documentation
 
 The **[implementation guide](docs/implementation-guide.md)** covers:
 
+- step-by-step setup: schema, publishing identity, grants, credentials and CI
 - install and configuration reference (`agents_schema.yml`)
 - GitHub and GitLab setup, and the production parse target
-- the developer workflow and dbt platform projects
+- the developer workflow, dbt platform projects and the dbt Semantic Layer
 - what gets published: every table and column, with example queries
-- warehouse permissions
+- warehouse permissions for the publisher and for agents
 - troubleshooting by exit code
 
 Release notes are in [CHANGELOG.md](CHANGELOG.md).

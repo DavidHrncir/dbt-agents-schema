@@ -67,7 +67,7 @@ def test_ensure_structure_creates_schema_and_tables() -> None:
     con = FakeConnection()
     result = make(con).ensure_structure()
     assert result.columns_added == {}
-    assert con.statements[0].sql == 'CREATE SCHEMA IF NOT EXISTS "ANALYTICS"."AGENTS"'
+    assert con.statements[1].sql == 'CREATE SCHEMA IF NOT EXISTS "ANALYTICS"."AGENTS"'
     creates = con.matching(r"^CREATE TABLE")
     assert [re.search(r'"(\w+)" \(', s.sql).group(1) for s in creates] == list(TABLES)  # type: ignore[union-attr]
     model = next(s.sql for s in creates if '"DBT_MODEL"' in s.sql)
@@ -91,7 +91,7 @@ def test_odd_identifiers_are_quoted() -> None:
     con = FakeConnection()
     writer = make(con, database='my "db"', schema="we.ird schema")
     writer.ensure_structure()
-    assert con.statements[0].sql == 'CREATE SCHEMA IF NOT EXISTS "my ""db"""."we.ird schema"'
+    assert con.statements[1].sql == 'CREATE SCHEMA IF NOT EXISTS "my ""db"""."we.ird schema"'
     assert any('"my ""db"""."we.ird schema"."ROOT"' in s for s in con.sql())
     info = con.matching(INFO)[0]
     assert info.sql.startswith('SELECT "COLUMN_NAME" FROM "my ""db""".')
@@ -101,7 +101,7 @@ def test_odd_identifiers_are_quoted() -> None:
 def test_no_database_uses_session_database() -> None:
     con = FakeConnection()
     make(con, database=None).ensure_structure()
-    assert con.statements[0].sql == 'CREATE SCHEMA IF NOT EXISTS "AGENTS"'
+    assert con.statements[1].sql == 'CREATE SCHEMA IF NOT EXISTS "AGENTS"'
     assert con.matching(INFO)[0].sql.startswith('SELECT "COLUMN_NAME" FROM "INFORMATION_SCHEMA"')
 
 
@@ -254,6 +254,42 @@ def test_swap_rolls_back_on_non_database_error(plan: Plan) -> None:
     with pytest.raises(Boom):
         writer.swap(plan)
     assert con.statements[-1].sql == "ROLLBACK"
+
+
+SCHEMATA = r"\"INFORMATION_SCHEMA\"\.\"SCHEMATA\""
+
+
+def test_missing_schema_is_looked_up_then_created() -> None:
+    con = FakeConnection()
+    make(con).ensure_structure()
+    lookup = con.statements[0]
+    assert lookup.sql == (
+        'SELECT 1 FROM "ANALYTICS"."INFORMATION_SCHEMA"."SCHEMATA" WHERE "SCHEMA_NAME" = ? LIMIT 1'
+    )
+    assert lookup.params == ["AGENTS"]
+    assert con.statements[1].sql == 'CREATE SCHEMA IF NOT EXISTS "ANALYTICS"."AGENTS"'
+
+
+def test_existing_schema_is_not_created() -> None:
+    # CREATE SCHEMA IF NOT EXISTS needs CREATE SCHEMA on the database; a role granted
+    # privileges on an existing agents schema must never send it.
+    con = FakeConnection(results=[(SCHEMATA, [(1,)])], fail_on=r"^CREATE SCHEMA")
+    assert make(con).ensure_structure().columns_added == {}
+    assert not con.matching(r"^CREATE SCHEMA")
+    assert len(con.matching(r"^CREATE TABLE")) == len(TABLES)
+
+
+def test_missing_schema_without_create_rights_explains_the_fix() -> None:
+    con = FakeConnection(
+        fail_on=r"^CREATE SCHEMA", fail_message="Insufficient privileges to operate on database"
+    )
+    with pytest.raises(WarehouseError) as info:
+        make(con).ensure_structure()
+    message = str(info.value)
+    assert '"ANALYTICS"."AGENTS" does not exist or is not visible to this role' in message
+    assert "Create the schema and grant" in message
+    assert "CREATE SCHEMA on the database" in message
+    assert not con.matching(r"^CREATE TABLE")
 
 
 def test_error_message_names_schema_not_values(plan: Plan) -> None:

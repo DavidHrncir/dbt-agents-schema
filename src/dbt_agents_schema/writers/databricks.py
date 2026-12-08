@@ -20,6 +20,9 @@ statement (SPEC 6 step 7):
 - A Delta concurrent-modification conflict (another publish writing the same table)
   re-runs the whole swap, a bounded number of times.
 - Values use native named parameters (`:name`). JSON columns are STRING holding JSON text.
+- `CREATE SCHEMA` runs only when the catalog's `information_schema.schemata` does not
+  list the agents schema, so a principal granted privileges on an existing schema needs
+  no `CREATE SCHEMA` privilege on the catalog.
 - New tables declare an informational `CONSTRAINT pk_<table> PRIMARY KEY (...)` with
   `NOT NULL` key columns (Unity Catalog, SPEC 5). Migrated tables are left as they are.
 """
@@ -121,7 +124,7 @@ class DatabricksWriter:
 
     def ensure_structure(self) -> EnsureResult:
         def run() -> EnsureResult:
-            self._exec(f"CREATE SCHEMA IF NOT EXISTS {self._schema_ref()}")
+            self._ensure_schema()
             existing = self._existing_columns()
             added: dict[str, tuple[str, ...]] = {}
             for table in TABLES:
@@ -270,6 +273,35 @@ class DatabricksWriter:
         else:
             cur.execute(sql, dict(params))
         return cur
+
+    def _ensure_schema(self) -> None:
+        """Create the agents schema only when it is missing.
+
+        Unity Catalog's `information_schema.schemata` lists the schemas the principal has
+        privileges on, so a principal granted privileges on an existing agents schema
+        finds it and never sends `CREATE SCHEMA`, which needs `CREATE SCHEMA` on the
+        catalog. Unity Catalog names are case-insensitive, so the match is too.
+        """
+        schemata = (
+            f"{DIALECT.quote(self._catalog)}.information_schema.schemata"
+            if self._catalog
+            else "information_schema.schemata"
+        )
+        found = self._exec(
+            f"SELECT 1 FROM {schemata} WHERE lower(schema_name) = lower(:schema) LIMIT 1",
+            {"schema": self._schema},
+        ).fetchone()
+        if found:
+            return
+        try:
+            self._exec(f"CREATE SCHEMA IF NOT EXISTS {self._schema_ref()}")
+        except self._error_types as exc:
+            raise WarehouseError(
+                f"Databricks: schema {self._schema_ref()} does not exist or is not visible "
+                f"to this principal, and could not be created: {exc}. Create the schema and "
+                "grant the publisher USE CATALOG on the catalog and USE SCHEMA, CREATE TABLE, "
+                "SELECT and MODIFY on the schema, or grant CREATE SCHEMA on the catalog."
+            ) from None
 
     def _schema_ref(self) -> str:
         return DIALECT.qualified(self._catalog, self._schema)

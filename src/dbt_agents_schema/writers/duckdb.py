@@ -3,6 +3,8 @@
 "database" is the DuckDB catalog (the attached file); `None` means the connection's
 current catalog. Primary keys are not declared: DuckDB enforces them rather than
 treating them as informational, and the writer guarantees uniqueness (SPEC 5).
+`CREATE SCHEMA` runs only when `information_schema.schemata` does not list the agents
+schema, as in the other writers.
 """
 
 from __future__ import annotations
@@ -66,9 +68,7 @@ class DuckDBWriter:
 
     def ensure_structure(self) -> EnsureResult:
         def run() -> EnsureResult:
-            self._con.execute(
-                f"CREATE SCHEMA IF NOT EXISTS {DIALECT.qualified(self._database, self._schema)}"
-            )
+            self._ensure_schema()
             added: dict[str, tuple[str, ...]] = {}
             for table in TABLES:
                 existing = self._existing_columns(table)
@@ -186,6 +186,18 @@ class DuckDBWriter:
 
     def _table(self, table: str) -> str:
         return DIALECT.qualified(self._database, self._schema, table)
+
+    def _ensure_schema(self) -> None:
+        """Create the agents schema only when it is missing (names are case-insensitive)."""
+        found = self._con.execute(
+            "SELECT 1 FROM information_schema.schemata "
+            "WHERE lower(catalog_name) = lower(?) AND lower(schema_name) = lower(?) LIMIT 1",
+            [self._catalog(), self._schema],
+        ).fetchone()
+        if not found:
+            self._con.execute(
+                f"CREATE SCHEMA IF NOT EXISTS {DIALECT.qualified(self._database, self._schema)}"
+            )
 
     def _catalog(self) -> str:
         if self._database is not None:

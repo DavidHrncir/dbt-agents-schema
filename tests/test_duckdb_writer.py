@@ -87,6 +87,35 @@ def test_ensure_structure_creates_schema_and_tables(
     assert types["spec_version"] == "BIGINT"
 
 
+def test_existing_schema_is_not_created(
+    con: duckdb.DuckDBPyConnection, writer: DuckDBWriter
+) -> None:
+    con.execute(f'CREATE SCHEMA "{SCHEMA}"')
+    statements: list[str] = []
+    real_execute = con.execute
+
+    class Recording:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(con, name)
+
+        def execute(self, sql: str, *args: Any) -> Any:
+            statements.append(sql)
+            return real_execute(sql, *args)
+
+    writer._con = Recording()  # type: ignore[assignment]
+    writer.ensure_structure()
+    assert any("information_schema.schemata" in s for s in statements)
+    assert not [s for s in statements if s.upper().startswith("CREATE SCHEMA")]
+    assert all(columns(con, t) == list(TABLE_COLUMNS[t]) for t in TABLES)
+
+
+def test_missing_schema_is_created(con: duckdb.DuckDBPyConnection, writer: DuckDBWriter) -> None:
+    writer.ensure_structure()
+    assert con.execute(
+        "SELECT count(*) FROM information_schema.schemata WHERE schema_name = ?", [SCHEMA]
+    ).fetchone() == (1,)
+
+
 def test_ensure_structure_is_idempotent(writer: DuckDBWriter) -> None:
     writer.ensure_structure()
     assert writer.ensure_structure().columns_added == {}
