@@ -405,7 +405,9 @@ semantic_layer_host, semantic_layer_environment_id (varchar, from `semantic_laye
    `--env`. Any error-severity finding exits 1 without connecting.
 3. **Plan.** Build every row in memory with a pure function. No I/O.
 4. **Connect** with the environment's credentials. Resolve database and schema.
-5. **Ensure structure.** `CREATE SCHEMA IF NOT EXISTS`. For each table:
+5. **Ensure structure.** `CREATE SCHEMA IF NOT EXISTS` (BigQuery: only after a dataset
+   lookup finds no dataset, because BigQuery checks project-level
+   `bigquery.datasets.create` for that statement even when the dataset exists). For each table:
    `CREATE TABLE IF NOT EXISTS` with all columns; then add any missing columns with
    `ALTER TABLE … ADD COLUMN` (this migrates tables created by the dbt Labs tool). Never
    drop a table or column.

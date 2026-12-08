@@ -31,6 +31,17 @@ tables are migrated in place (new columns added, new tables created).
 - **`--semantic-manifest`** on every command, and **`fetch-manifest --with-semantic-manifest`**
   to publish exactly what a dbt platform job deployed.
 
+### Fixed
+
+- **BigQuery publishes no longer need `bigquery.datasets.create`** when the agents
+  dataset already exists. BigQuery checks that project-level permission for every
+  `CREATE SCHEMA IF NOT EXISTS`, even for an existing dataset, so a publisher scoped to
+  its one dataset failed with 403. The writer now looks the dataset up first (needs only
+  `bigquery.datasets.get`, granted by any dataset-level role) and runs `CREATE SCHEMA`
+  only when it is missing; a missing dataset without create rights fails with a message
+  that says how to fix it. The documented permissions (implementation guide) are now
+  what the writer actually needs.
+
 ## 0.3.1 — 2026-12-03
 
 Spec version 1 (unchanged). CI-only: no package code or behaviour changes.

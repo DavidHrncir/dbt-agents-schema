@@ -5,6 +5,8 @@
   case-insensitive). Identifiers are backtick-quoted by the dialect helper.
 - DDL (`CREATE SCHEMA`, `CREATE TABLE`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) runs
   as separate jobs, outside any transaction (BigQuery forbids DDL in transactions).
+  `CREATE SCHEMA` runs only when a dataset lookup finds no dataset, because BigQuery
+  checks project-level `bigquery.datasets.create` for it even when the dataset exists.
 - The swap is one multi-statement script:
   `BEGIN BEGIN TRANSACTION; <deletes>; <inserts>; COMMIT TRANSACTION;
   EXCEPTION WHEN ERROR THEN ROLLBACK TRANSACTION; RAISE ...; END;`
@@ -146,7 +148,7 @@ class BigQueryWriter:
 
     def ensure_structure(self) -> EnsureResult:
         def run() -> EnsureResult:
-            self._run(f"CREATE SCHEMA IF NOT EXISTS {self._dataset_ref()}")
+            self._ensure_dataset()
             existing = self._existing_columns()
             added: dict[str, tuple[str, ...]] = {}
             for table in TABLES:
@@ -296,6 +298,29 @@ class BigQueryWriter:
         config = self._bigquery.QueryJobConfig(query_parameters=list(params))
         job = self._client.query(sql, job_config=config, location=self._location)
         return list(job.result())
+
+    def _ensure_dataset(self) -> None:
+        """Create the dataset only when it is missing.
+
+        BigQuery checks `bigquery.datasets.create` on the project for every
+        `CREATE SCHEMA IF NOT EXISTS`, even when the dataset exists. Looking the dataset
+        up first needs only `bigquery.datasets.get`, which any dataset-level role grants,
+        so a publisher scoped to its one agents dataset needs no project-level rights.
+        """
+        try:
+            self._client.get_dataset(f"{self._project}.{self._dataset}")
+            return
+        except self._not_found_types:
+            pass
+        try:
+            self._run(f"CREATE SCHEMA IF NOT EXISTS {self._dataset_ref()}")
+        except self._error_types as exc:
+            raise WarehouseError(
+                f"BigQuery: dataset {self._dataset_ref()} does not exist and could not be "
+                f"created: {exc}. Create the dataset and grant the publisher a role on it "
+                "(roles/bigquery.dataEditor or dataOwner), or grant bigquery.datasets.create "
+                "on the project."
+            ) from None
 
     def _dataset_ref(self) -> str:
         return DIALECT.qualified(self._project, self._dataset)
